@@ -11,6 +11,13 @@
     font: var(--font-ui-small) var(--font-interface);
     box-shadow: none;
   }
+  button.inkstone-reading-resume:has(+ ol) {
+    margin: 0 0 8px;
+    max-width: 100%;
+    padding: 6px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .inkstone-recent-reading .inkstone-recent-entry {
   display: grid;
@@ -31,7 +38,16 @@
   min-width: 36px;
   justify-content: center;
 }
+.inkstone-chapter-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
 @media (pointer: coarse) {
+  .inkstone-chapter-filter { min-height: 44px; }
   button.inkstone-reading-resume,
   .inkstone-recent-reading .inkstone-recent-entry button {
     min-height: 44px;

@@ -33,6 +33,7 @@ class Element extends EventTarget {
   }
   contains(node) { return node === this || this.children.some(child => child.contains(node)); }
   focus() { this.ownerDocument.activeElement = this; }
+  getBoundingClientRect() { return {left: 1, bottom: 2}; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
 }
 
@@ -50,6 +51,14 @@ const button = (view, label) => allNodes(view.contentEl).find(node => node.tagNa
 const cards = view => allNodes(view.contentEl).filter(node => node.className === 'inkstone-annotation-card');
 
 function setup() {
+  const items = new Map();
+  class Menu {
+    constructor() { items.clear(); }
+    addItem(build) {
+      build({setTitle(title) { this.title = title; return this; }, setIcon() { return this; }, onClick(action) { items.set(this.title, action); }});
+    }
+    showAtPosition() {}
+  }
   const workspace = new Events();
   const vault = new Events();
   const document = {
@@ -66,22 +75,24 @@ function setup() {
     module,
     require: name => {
       assert.equal(name, 'obsidian');
-      return { ItemView, Notice: class {} };
+      return { ItemView, Menu, Notice: class {} };
     },
   });
   let context = { view: {}, filePath: '阅读/笔记.md', snapshot: '旧正文', records: [record(10, 'highlight', 'yellow', '甲 <b>原文</b>', '记得复习'), record(70, 'underline', null, '乙')] };
   const calls = [];
   const plugin = {
     app,
+    t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]),
     getAnnotationContext: () => context,
     revealAnnotation: (...args) => calls.push(['reveal', ...args]),
     showSidebarAnnotationMenu: (...args) => calls.push(['edit-menu', ...args]),
     removeAnnotation: (...args) => calls.push(['remove', ...args]),
     exportAnnotations: () => calls.push(['export']),
   };
+  module.exports.registerExcerptActions(plugin);
   const Sidebar = module.exports.createSidebarClass(plugin);
   const view = new Sidebar({});
-  return { view, plugin, workspace, vault, calls, get context() { return context; }, setContext: value => { context = value; } };
+  return { view, plugin, workspace, vault, calls, items, get context() { return context; }, setContext: value => { context = value; } };
 }
 
 const searchInput = view => allNodes(view.contentEl).find(node => node.tagName === 'input' && node.attributes['aria-label'] === '搜索摘录和想法');
@@ -140,12 +151,34 @@ test('search, color and thoughts-only filters compose while export retains every
   assert.equal(cards(fixture.view).length, 0);
   assert.match(text(fixture.view.contentEl), /没有符合搜索或筛选条件的标注/);
   assert.match(text(fixture.view.contentEl), /0 \/ 5 条标注/);
-  const exportAll = button(fixture.view, '导出全部');
-  assert.equal(exportAll.disabled, false);
-  assert.match(exportAll.attributes['aria-description'], /全部 5 条标注/);
-  assert.match(exportAll.attributes['aria-description'], /筛选未显示/);
-  exportAll.dispatchEvent(new Event('click'));
+  assert.equal(button(fixture.view, '导出全部'), undefined);
+  assert.equal(button(fixture.view, '导出筛选结果（0）').disabled, true);
+  assert.equal(fixture.view.controls.more.disabled, false);
+  fixture.view.controls.more.dispatchEvent(new Event('click'));
+  await fixture.items.get('导出全部（5）')();
   assert.deepEqual(fixture.calls, [['export']]);
+});
+
+test('missing thoughts includes native highlights and blank notes while preserving mutually exclusive filters', async () => {
+  const f = setup();
+  f.setContext({...f.context, records:[
+    ...f.context.records, {...record(100, 'highlight', null, '丙'), native:true}, record(140, 'highlight', 'blue', '丁', '   '),
+  ]});
+  await f.view.onOpen();
+  const {thoughts, missing, clear} = f.view.controls;
+  missing.checked = true;
+  missing.dispatchEvent(new Event('change'));
+  assert.equal(f.view.matches.map(r=>r.text).join(''), '乙丙丁');
+  thoughts.checked = true;
+  thoughts.dispatchEvent(new Event('change'));
+  assert.equal(missing.checked, false);
+  assert.equal(f.view.matches.length, 1);
+  missing.checked = true;
+  missing.dispatchEvent(new Event('change'));
+  assert.equal(thoughts.checked, false);
+  clear.dispatchEvent(new Event('click'));
+  assert.equal(missing.checked, false);
+  assert.equal(f.view.matches.length, 4);
 });
 
 test('search and thought controls keep their identity and keyboard focus through filters and source edits', async () => {
@@ -224,14 +257,14 @@ test('language and custom color labels refresh without changing persisted filter
   assert.match(text(cards(fixture.view)[0]), /需要复习/);
   customLabel = 'Review';
   fixture.plugin.t = (source, params = {}) => {
-    const translated = ({ '当前笔记标注': 'Current note annotations', '搜索摘录和想法': 'Search excerpts and thoughts', '导出全部': 'Export all', '{shown} / {total} 条标注': '{shown} / {total} annotations' })[source] || source;
+    const translated = ({ '当前笔记标注': 'Current note annotations', '搜索摘录和想法': 'Search excerpts and thoughts', '导出筛选结果（{count}）': 'Export matches ({count})', '{shown} / {total} 条标注': '{shown} / {total} annotations' })[source] || source;
     return translated.replace(/\{(\w+)\}/g, (_, name) => params[name]);
   };
   fixture.view.render();
   assert.equal(filter.value, 'yellow');
   assert.equal(yellow.textContent, 'Review');
   assert.equal(fixture.view.getDisplayText(), 'Current note annotations');
-  assert.ok(button(fixture.view, 'Export all'));
+  assert.ok(button(fixture.view, 'Export matches (1)'));
   assert.match(text(fixture.view.contentEl), /1 \/ 2 annotations/);
   assert.match(text(cards(fixture.view)[0]), /Review/);
   assert.ok(allNodes(fixture.view.contentEl).find(node => node.attributes['aria-label'] === 'Search excerpts and thoughts'));
@@ -268,7 +301,9 @@ test('card actions keep their rendered context instead of attaching old offsets 
   button(fixture.view, '定位原文').dispatchEvent(new Event('click'));
   const edit = button(fixture.view, '编辑');
   edit.dispatchEvent(new Event('click'));
-  button(fixture.view, '删除').dispatchEvent(new Event('click'));
+  assert.equal(button(fixture.view, '删除'), undefined);
+  allNodes(cards(fixture.view)[0]).find(el => el.textContent === '⋯').dispatchEvent(new Event('click'));
+  await fixture.items.get('删除标注')();
   button(fixture.view, '导出全部').dispatchEvent(new Event('click'));
   assert.equal(fixture.calls.length, 4);
   for (const [index, action] of ['reveal', 'edit-menu', 'remove'].entries()) {
@@ -392,7 +427,7 @@ test('switching source views for the same file and snapshot refreshes action cap
   assert.notEqual(fixture.calls[1][2], nextContext);
 });
 
-test('filtering keeps source ordinals and the export control invokes the all-annotations action', async () => {
+test('filtering keeps source ordinals and the primary export follows the current matches', async () => {
   const fixture = setup();
   fixture.setContext({ ...fixture.context, records: [
     record(0, 'highlight', 'yellow', '甲'),
@@ -407,10 +442,10 @@ test('filtering keeps source ordinals and the export control invokes the all-ann
   filter.dispatchEvent(new Event('change'));
   assert.deepEqual(cards(fixture.view).map(card => allNodes(card).find(node => node.className === 'inkstone-annotation-card-index').textContent), ['02', '05']);
   assert.match(text(fixture.view.contentEl), /2 \/ 5 条标注/);
-  const exportAll = button(fixture.view, '导出全部');
-  assert.ok(exportAll);
-  assert.match(exportAll.attributes['aria-description'], /5 条标注/);
-  exportAll.dispatchEvent(new Event('click'));
+  const exportMatches = button(fixture.view, '导出筛选结果（2）');
+  assert.ok(exportMatches);
+  assert.equal(exportMatches, fixture.view.controls.exportButton);
+  exportMatches.dispatchEvent(new Event('click'));
   assert.deepEqual(fixture.calls, [['export']]);
 });
 
@@ -436,14 +471,18 @@ test('filtered export and both copy menus retain source records while the full e
   const fixture = setup();
   const exports = [], menus = [];
   fixture.plugin.exportAnnotations = (...args) => exports.push(args);
-  fixture.plugin.showExcerptActions = (...args) => menus.push(args);
+  const show = fixture.plugin.showExcerptActions;
+  fixture.plugin.showExcerptActions = (...args) => { menus.push(args); show(...args); };
   await fixture.view.onOpen();
   assert.equal(button(fixture.view, '导出筛选结果（2）'), undefined);
   search(fixture.view, '乙');
   button(fixture.view, '导出筛选结果（1）').dispatchEvent(new Event('click'));
-  button(fixture.view, '导出全部').dispatchEvent(new Event('click'));
+  assert.equal(button(fixture.view, '导出全部'), undefined);
   const actions = allNodes(fixture.view.contentEl).filter(el => el.className === 'inkstone-excerpt-actions');
-  for (const action of actions) action.dispatchEvent(new Event('click'));
+  actions[0].dispatchEvent(new Event('click'));
+  await fixture.items.get('导出全部（2）')();
+  actions[1].dispatchEvent(new Event('click'));
+  assert.equal(fixture.items.has('导出全部（2）'), false);
   assert.equal(exports[0][0], fixture.context);
   assert.deepEqual(Array.from(exports[0][1]), [fixture.context.records[1]]);
   assert.equal(exports[1][0], fixture.context);
@@ -456,7 +495,7 @@ test('filtered export and both copy menus retain source records while the full e
   assert.equal(menus[1][3], true);
   search(fixture.view, 'missing');
   assert.equal(button(fixture.view, '导出筛选结果（0）').disabled, true);
-  assert.equal(button(fixture.view, '导出全部').disabled, false);
+  assert.equal(fixture.view.controls.more.disabled, false);
 });
 
 test('long notes group by nested headings, retain duplicate sections and reopen matches during search', async () => {
@@ -502,6 +541,9 @@ test('native highlights have their own filter, source and copy actions but no mu
   assert.ok(button(fixture.view,'定位原文'));
   assert.equal(button(fixture.view,'编辑'), undefined);
   assert.equal(button(fixture.view,'删除'), undefined);
+  allNodes(cards(fixture.view)[0]).find(el => el.textContent === '⋯').dispatchEvent(new Event('click'));
+  assert.equal(fixture.items.has('删除标注'), false);
+  assert.ok(fixture.items.has('复制原文链接'));
   filter.value = 'yellow';
   filter.dispatchEvent(new Event('change'));
   assert.equal(cards(fixture.view).length, 1);

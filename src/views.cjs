@@ -9,7 +9,9 @@ const messages = {
   '已复制到剪贴板。': 'Copied to clipboard.',
   '原生高亮': 'Native highlights',
   '原生高亮（只读）': 'Native highlight (read-only)',
+  '尚未写想法': 'Without thoughts',
   '导出筛选结果（{count}）': 'Export matches ({count})',
+  '导出全部（{count}）': 'Export all ({count})',
   '复制摘录及更多操作': 'Copy excerpts and more',
   '第 {ordinal} 条标注的更多操作': 'More actions for annotation {ordinal}',
   '正文开头': 'Before the first heading',
@@ -23,7 +25,8 @@ function filterRecords(records, filter, query, thoughtsOnly, path = '') {
   const filtered = [];
   for (const [index, record] of records.entries()) {
     if (filter !== 'all' && filter !== (record.native ? 'native' : record.kind === 'underline' ? 'underline' : record.color)) continue;
-    if (thoughtsOnly && !record.note?.trim()) continue;
+    // Keep the existing booleans for saved and restored filters.
+    if (thoughtsOnly && Boolean(record.note?.trim()) !== (thoughtsOnly === true)) continue;
     if (!matchFile && ![record.text, record.note].some(value => value?.toLocaleLowerCase().includes(search))) continue;
     filtered.push({ record, ordinal: index + 1 });
   }
@@ -162,10 +165,11 @@ function createSidebarClass(plugin) {
         searchPlaceholder: t('搜索摘录或想法'),
         color: t('筛选标注颜色'),
         thoughts: t('仅有想法'),
+        missing: t('尚未写想法'),
         clear: t('清空筛选'),
         exportAll: t('导出全部'),
         thought: t('想法'),
-        actions: ['定位原文', '编辑', '删除'].map(title => t(title)),
+        actions: ['定位原文', '编辑'].map(title => t(title)),
         styles: FILTERS.map(([value, label]) => value === 'all' || value === 'native' ? t(label) : annotationLabel({ kind: value === 'underline' ? 'underline' : 'highlight', color: value === 'underline' ? null : value })),
       };
     }
@@ -191,10 +195,11 @@ function createSidebarClass(plugin) {
         option.value = value;
       }
       filter.addEventListener('change', () => { this.filter = filter.value; this.render(); });
-      const exportButton = add(toolbar, 'button');
+      const exports = add(toolbar, 'div', undefined, 'inkstone-sidebar-export');
+      const exportButton = add(exports, 'button');
       exportButton.setAttribute('type', 'button');
-      exportButton.addEventListener('click', () => this.perform(() => plugin.exportAnnotations(this.renderedContext)));
-      const more = add(toolbar, 'button', '⋯', 'inkstone-excerpt-actions');
+      exportButton.addEventListener('click', () => this.perform(() => plugin.exportAnnotations(this.renderedContext, this.matches)));
+      const more = add(exports, 'button', '⋯', 'inkstone-excerpt-actions');
       more.setAttribute('type', 'button');
       more.setAttribute('aria-haspopup', 'menu');
       more.addEventListener('click', () => this.perform(() => plugin.showExcerptActions(more, this.renderedContext, this.matches)));
@@ -204,14 +209,15 @@ function createSidebarClass(plugin) {
       thoughts.type = 'checkbox';
       const thoughtsLabel = add(thoughtToggle, 'span');
       thoughts.addEventListener('change', () => { this.thoughtsOnly = thoughts.checked; this.render(); });
+      const missingToggle = add(filters, 'label', undefined, 'inkstone-annotation-sidebar-thoughts');
+      const missing = add(missingToggle, 'input');
+      missing.type = 'checkbox';
+      const missingLabel = add(missingToggle, 'span');
+      missing.addEventListener('change', () => { this.thoughtsOnly = missing.checked ? 'missing' : false; this.render(); });
       const clear = add(filters, 'button');
       clear.setAttribute('type', 'button');
       clear.addEventListener('click', () => { this.resetFilters(); this.render(); });
-      const selection = add(toolbar, 'div', undefined, 'inkstone-export-matches');
-      const exportMatches = add(selection, 'button');
-      exportMatches.setAttribute('type', 'button');
-      exportMatches.addEventListener('click', () => this.perform(() => plugin.exportAnnotations(this.renderedContext, this.matches)));
-      this.controls = { title, status, source, sourceName, sourceFolder, search, filter, thoughts, thoughtsLabel, clear, exportButton, selection, exportMatches, more };
+      this.controls = { title, status, source, sourceName, sourceFolder, search, filter, thoughts, thoughtsLabel, missing, missingLabel, clear, exportButton, more };
       this.listEl = add(content, 'div', undefined, 'inkstone-annotation-sidebar-list');
     }
 
@@ -240,8 +246,9 @@ function createSidebarClass(plugin) {
       const hasNative = records.some(record => record.native);
       const filtering = Boolean(this.query.trim() || this.filter !== 'all' || this.thoughtsOnly);
       const filtered = filterRecords(records, this.filter, this.query, this.thoughtsOnly);
-      this.matches = filtered.map(item => item.record);
-      const { title, status, source, sourceName, sourceFolder, search, filter, thoughts, thoughtsLabel, clear, exportButton, selection, exportMatches, more } = this.controls;
+      // A filtered selection remains distinct from the full list even when every record matches.
+      this.matches = filtering ? filtered.map(item => item.record) : records;
+      const { title, status, source, sourceName, sourceFolder, search, filter, thoughts, thoughtsLabel, clear, exportButton, more } = this.controls;
       title.textContent = labels.title;
       status.textContent = t('{shown} / {total} 条标注', { shown: filtered.length, total: records.length });
       source.setAttribute('title', filePath || '');
@@ -267,23 +274,20 @@ function createSidebarClass(plugin) {
       filter.value = this.filter;
       filter.disabled = !context;
       thoughts.setAttribute('aria-label', labels.thoughts);
-      thoughts.checked = this.thoughtsOnly;
+      thoughts.checked = this.thoughtsOnly === true;
       thoughts.disabled = !context;
       thoughtsLabel.textContent = labels.thoughts;
+      this.controls.missing.setAttribute('aria-label', labels.missing);
+      this.controls.missing.checked = this.thoughtsOnly === 'missing';
+      this.controls.missing.disabled = !context;
+      this.controls.missingLabel.textContent = labels.missing;
       clear.textContent = labels.clear;
       clear.disabled = !context;
-      exportButton.textContent = labels.exportAll;
-      exportButton.disabled = records.length === 0;
-      const exportDescription = t('导出当前笔记的全部 {total} 条标注，包含当前搜索或筛选未显示的标注。', { total: records.length });
-      exportButton.setAttribute('aria-description', exportDescription);
-      exportButton.setAttribute('title', exportDescription);
+      exportButton.textContent = filtering ? t('导出筛选结果（{count}）', { count: filtered.length }) : labels.exportAll;
+      exportButton.disabled = !filtered.length;
       more.setAttribute('aria-label', t('复制摘录及更多操作'));
       more.setAttribute('title', t('复制摘录及更多操作'));
-      more.disabled = !filtered.length && !plugin.reviewAnnotations;
-      exportMatches.textContent = t('导出筛选结果（{count}）', { count: filtered.length });
-      exportMatches.disabled = !filtered.length;
-      if (filtering && !selection.contains(exportMatches)) selection.append(exportMatches);
-      if (!filtering && selection.contains(exportMatches)) selection.replaceChildren();
+      more.disabled = !records.length && !plugin.reviewAnnotations;
       this.renderedContext = context;
       this.renderedFilePath = filePath;
       this.renderedFilter = filterState;
@@ -349,11 +353,10 @@ function createSidebarClass(plugin) {
           add(thought, 'p', record.note, 'inkstone-annotation-card-note');
         }
         const actions = add(card, 'div', undefined, 'inkstone-annotation-card-actions');
-        for (const [index, method] of ['revealAnnotation', 'showSidebarAnnotationMenu', 'removeAnnotation'].entries()) {
+        for (const [index, method] of ['revealAnnotation', 'showSidebarAnnotationMenu'].entries()) {
           if (record.native && index > 0) continue;
           const action = add(actions, 'button', labels.actions[index]);
           action.setAttribute('type', 'button');
-          if (method === 'removeAnnotation') action.className = 'inkstone-annotation-card-delete';
           if (method === 'showSidebarAnnotationMenu') action.setAttribute('aria-haspopup', 'dialog');
           const run = () => method === 'showSidebarAnnotationMenu'
             ? plugin.showSidebarAnnotationMenu(record.from, context, action)
@@ -393,6 +396,12 @@ function registerExcerptActions(plugin) {
         });
       }
       plugin.addLinkedActions?.(add, context, records, single);
+      if (single && !context.review && !records[0].native) {
+        add(t('删除标注'), 'trash-2', () => plugin.removeAnnotation(records[0].from, context));
+      }
+    }
+    if (!single && context?.records.length && records !== context.records) {
+      add(t('导出全部（{count}）', {count: context.records.length}), 'file-output', () => plugin.exportAnnotations(context));
     }
     if (!single && plugin.reviewAnnotations) add(t('跨笔记回顾'), 'library', () => plugin.reviewAnnotations());
     const rect = anchor.getBoundingClientRect();
@@ -400,4 +409,4 @@ function registerExcerptActions(plugin) {
   };
 }
 
-module.exports = { VIEW_TYPE, createSidebarClass, registerExcerptActions, FILTERS, filterRecords, messages };
+module.exports = { VIEW_TYPE, createSidebarClass, registerExcerptActions, FILTERS, filterRecords, groupByHeading, messages };

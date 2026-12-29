@@ -8,6 +8,10 @@ const messages = {
   '墨读：返回阅读位置': 'Inkstone: Return to previous position',
   '最近阅读': 'Recent reading',
   '续读 {percent}%': 'Resume at {percent}%',
+  '继续阅读 · {title} · 本文 {percent}%': 'Continue · {title} · {percent}% of this note',
+  '上一章 · {title}': 'Previous chapter · {title}',
+  '下一章 · {title}': 'Next chapter · {title}',
+  '返回目录': 'Back to index',
   '从最近阅读移除 {path}': 'Remove {path} from recent reading',
   '请在墨读设置中开启「记住阅读进度」。': 'Enable “Remember reading progress” in Inkstone settings.',
   '滚动阅读或翻页后，进度会保存在这里。': 'Your progress appears here after scrolling or paging.',
@@ -162,8 +166,9 @@ function registerReading(plugin) {
   const t = (key, params) => plugin.t(key, params);
   const notice = key => new Notice(t(key));
   const returns = new WeakMap();
+  const books = new WeakMap();
   const documents = new Set();
-  let intent = null, pending = null, timer = null;
+  let intent = null, pending = null, timer = null, previewing = null;
   settings.readingHistory = cleanHistory(settings.readingHistory);
   const find = path => settings.readingHistory.find(item => item.path === path);
   const label = entry => t('续读 {percent}%', { percent: Math.round(entry.ratio * 100) });
@@ -186,9 +191,10 @@ function registerReading(plugin) {
     const line = resolveLine(mark, lines, headings);
     const sameBlock = line !== null && mark.part !== undefined && hint(lines[line] || '') === mark.part;
     jump(plugin, view, line, sameBlock ? mark.fraction || 0 : 0, mark.ratio);
+    if (mark.chapter !== undefined) syncBookChapter(view, line, mark.chapter);
   }
 
-  async function resume(mark) {
+  async function resume(mark, book) {
     if (!settings.rememberProgress) return notice('请在墨读设置中开启「记住阅读进度」。');
     if (!mark) return notice('当前笔记还没有阅读进度。');
     const file = vault.getAbstractFileByPath(mark.path);
@@ -206,6 +212,7 @@ function registerReading(plugin) {
     if (!plugin.active || !settings.rememberProgress || workspace.activeLeaf !== leaf || leaf.view.file !== file) return;
     rememberReturn(leaf.view);
     move(leaf.view, mark);
+    if (book) books.set(leaf, book);
   }
 
   function run(action) {
@@ -233,28 +240,114 @@ function registerReading(plugin) {
     return found === line;
   }
 
+  function isBookIndex(sourcePath) {
+    const classes = metadataCache.getCache?.(sourcePath)?.frontmatter?.cssclasses;
+    return [].concat(classes || []).includes('inkstone-book-index');
+  }
+
+  // Only the explicit list the reader entered determines order. Never infer it from filenames.
+  function bookAt(link, source) {
+    const list = link.closest('ol');
+    if (!list || !source || list.closest('.markdown-embed') ||
+        !(isBookIndex(source.path) || list.closest('.callout[data-callout="comic-chapters"]'))) return;
+    const chapters = [], seen = new Set();
+    let at = -1;
+    for (const row of list.children) {
+      const links = row.querySelectorAll('a.internal-link');
+      if (links.length !== 1) return;
+      const anchor = links[0];
+      const href = anchor.getAttribute('data-href') || '';
+      const [target, ...sections] = href.split('#');
+      const file = target && metadataCache.getFirstLinkpathDest(target, source.path);
+      if (file?.extension !== 'md' || file === source) return;
+      const key = JSON.stringify([file.path, ...sections]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (anchor === link) at = chapters.length;
+      chapters.push({ href, file, title: anchor.textContent.trim() || href });
+    }
+    if (at >= 0 && chapters.length > 1) return { source, path: source.path, mtime: source.stat.mtime, chapters, at };
+  }
+
+  // Use explicit destinations, not scroll offsets from a still-loading chapter.
+  function syncBookChapter(view, line, savedHeading) {
+    const book = books.get(view.leaf);
+    if (!book || !Number.isInteger(line) || book.chapters[book.at].file !== view.file) return;
+    const candidates = book.chapters.filter(chapter => chapter.file === view.file);
+    if (candidates.length < 2) return;
+    const headings = metadataCache.getFileCache(view.file)?.headings || [];
+    const heading = headings.findLast(h => h.position.start.line <= line);
+    if (!heading) return;
+    if (savedHeading === undefined ? heading.position.start.line !== line : hint(heading.heading) !== savedHeading) return;
+    const matches = candidates.filter(({href}) => {
+      const sections = href.split('#').slice(1);
+      if (sections.at(-1) !== heading.heading) return false;
+      if (sections.length === 1) return headings.filter(h => h.heading === heading.heading).length === 1;
+      return matchesSection(view.file, { chapter: hint(heading.heading), line: heading.position.start.line, within: 0 }, sections);
+    });
+    if (matches.length === 1) books.set(view.leaf, { ...book, at: book.chapters.indexOf(matches[0]) });
+  }
+
+  function addChapterLinks(menu, view) {
+    const { leaf } = view;
+    const book = books.get(leaf);
+    if (!book) return;
+    const { source, path, mtime, chapters, at } = book;
+    const current = () => plugin.active && books.get(leaf) === book && workspace.activeLeaf === leaf &&
+      leaf.view.file === chapters[at].file && vault.getAbstractFileByPath(path) === source && source.stat.mtime === mtime;
+    if (!current()) return;
+    const add = (label, action) => menu.addItem(item => item.setTitle(label).onClick(() => run(() => {
+      if (current()) return action();
+    })));
+    function chapter(label, index) {
+      const next = chapters[index];
+      if (!next) return;
+      add(t(label, { title: next.title }), async () => {
+        if (metadataCache.getFirstLinkpathDest(next.href.split('#')[0], path) !== next.file) return;
+        await workspace.openLinkText(next.href, path, false);
+        if (plugin.active && leaf.view.file === next.file) books.set(leaf, { ...book, at: index });
+      });
+    }
+    chapter('上一章 · {title}', at - 1);
+    add(t('返回目录'), () => leaf.openFile(source));
+    chapter('下一章 · {title}', at + 1);
+  }
+
+  function resumeButton(link, entry, sourcePath, title) {
+    const button = link.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.className = 'inkstone-reading-resume';
+    button.textContent = title ? t('继续阅读 · {title} · 本文 {percent}%', { title, percent: Math.round(entry.ratio * 100) }) : label(entry);
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (find(entry.path) === entry) return run(() => resume(entry, bookAt(link, vault.getAbstractFileByPath(sourcePath))));
+    });
+    return button;
+  }
+
   function drawLinks(element, sourcePath) {
     if (!settings.rememberProgress || !settings.readingHistory.length) return;
-    const classes = metadataCache.getCache?.(sourcePath)?.frontmatter?.cssclasses;
-    const index = Array.isArray(classes) ? classes.includes('inkstone-book-index') : classes === 'inkstone-book-index';
+    const index = isBookIndex(sourcePath);
+    const latest = new Map();
     const selector = '.callout[data-callout="comic"] a.internal-link, .callout[data-callout="comic-chapters"] a.internal-link';
     for (const link of element.querySelectorAll(selector + (index ? ', li a.internal-link' : ''))) {
       const [target, ...sections] = (link.getAttribute('data-href') || '').split('#');
       if (!target || link.closest('.markdown-embed') || link.nextElementSibling?.classList.contains('inkstone-reading-resume')) continue;
       const file = metadataCache.getFirstLinkpathDest(target, sourcePath);
-      const path = file?.path;
-      const entry = find(path);
+      const entry = find(file?.path);
       if (!entry || !matchesSection(file, entry, sections)) continue;
-      const button = link.ownerDocument.createElement('button');
-      button.type = 'button';
-      button.className = 'inkstone-reading-resume';
-      button.textContent = label(entry);
-      button.addEventListener('click', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        void run(() => resume(find(path)));
-      });
-      link.after(button);
+      link.after(resumeButton(link, entry, sourcePath));
+      const list = link.closest('ol');
+      if (!list || !(index || list.closest('.callout[data-callout="comic-chapters"]'))) continue;
+      if (sections.length === 1 && metadataCache.getFileCache(file)?.headings?.filter(h => h.heading === sections[0]).length !== 1) continue;
+      const rank = settings.readingHistory.indexOf(entry);
+      if (!latest.has(list) || rank < latest.get(list).rank) latest.set(list, { link, entry, rank });
+    }
+    for (const [list, { link, entry }] of latest) {
+      if (!list.previousElementSibling?.classList.contains('inkstone-reading-resume')) {
+        list.before(resumeButton(link, entry, sourcePath, link.textContent.trim() || entry.path));
+      }
     }
   }
 
@@ -287,7 +380,7 @@ function registerReading(plugin) {
   }
 
   function recordPage(view) {
-    if (!settings.rememberProgress || !view?.file) return;
+    if (!settings.rememberProgress || !view?.file || view === previewing) return;
     const scroller = scrollerFor(view);
     if (!scroller?.clientHeight || scroller.scrollHeight <= scroller.clientHeight) return;
     if (pending && pending.path !== view.file.path) flush();
@@ -300,12 +393,20 @@ function registerReading(plugin) {
   function bind(doc) {
     if (documents.has(doc)) return;
     documents.add(doc);
+    plugin.registerDomEvent(doc, 'click', event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+      const link = event.target.closest?.('li a.internal-link');
+      const view = workspace.activeLeaf?.view;
+      if (!link || view?.getMode?.() !== 'preview' || !view.contentEl.contains(link)) return;
+      const book = bookAt(link, view.file);
+      if (book) books.set(view.leaf, book);
+    }, true);
     // Native link jumps and automatic layout scrolls never start a recording.
     const arm = event => {
       if (!settings.rememberProgress) return;
       if (event.type === 'pointerdown') intent = null;
       const view = workspace.getActiveViewOfType(MarkdownView);
-      if (!view?.file || view.containerEl.ownerDocument !== doc) return;
+      if (!view?.file || view === previewing || view.containerEl.ownerDocument !== doc) return;
       const scroller = scrollerFor(view);
       if (!scroller || (event.type === 'pointerdown' && event.target !== scroller)) return;
       if (event.type !== 'keydown' && !scroller.contains(event.target)) return;
@@ -355,24 +456,26 @@ function registerReading(plugin) {
     if (settings.readingHistory.length !== items.length) { refreshLinks(); void save(); }
   }
 
+  const resumeCurrent = () => run(() => resume(find(plugin.currentView().file.path)));
+  const returnToReading = () => run(() => {
+    const view = plugin.currentView();
+    const mark = returns.get(view);
+    if (mark?.path !== view.file.path) return notice('当前笔记没有可返回的位置。');
+    if (workspace.activeLeaf !== view.leaf) workspace.setActiveLeaf(view.leaf, { focus: true });
+    intent = null;
+    if (pending) flush();
+    move(view, mark);
+    returns.delete(view);
+  });
   for (const [id, name, action] of [
-    ['resume-reading', '墨读：从上次位置续读', () => resume(find(plugin.currentView().file.path))],
-    ['recent-reading', '墨读：最近阅读', () => {
+    ['resume-reading', '墨读：从上次位置续读', resumeCurrent],
+    ['recent-reading', '墨读：最近阅读', () => run(() => {
       if (!settings.rememberProgress) return notice('请在墨读设置中开启「记住阅读进度」。');
       flush();
       new RecentModal(plugin.app).open();
-    }],
-    ['return-to-reading', '墨读：返回阅读位置', () => {
-      const view = plugin.currentView();
-      const mark = returns.get(view);
-      if (mark?.path !== view.file.path) return notice('当前笔记没有可返回的位置。');
-      if (workspace.activeLeaf !== view.leaf) workspace.setActiveLeaf(view.leaf, { focus: true });
-      intent = null;
-      if (pending) flush();
-      move(view, mark);
-      returns.delete(view);
-    }],
-  ]) plugin.addCommand({ id, name: t(name), callback: () => run(action) });
+    })],
+    ['return-to-reading', '墨读：返回阅读位置', returnToReading],
+  ]) plugin.addCommand({ id, name: t(name), callback: action });
 
   bind(document);
   plugin.registerEvent(workspace.on('window-open', (_window, win) => bind(win.document)));
@@ -381,6 +484,8 @@ function registerReading(plugin) {
   }));
   for (const name of ['active-leaf-change', 'file-open']) plugin.registerEvent(workspace.on(name, () => {
     intent = null;
+    const leaf = workspace.activeLeaf, book = books.get(leaf);
+    if (book && leaf.view.file !== book.chapters[book.at].file) books.delete(leaf);
     if (pending && (pending.view.leaf !== workspace.activeLeaf || pending.path !== pending.view.file?.path)) flush();
   }));
   plugin.registerEvent(vault.on('delete', file => removePath(file.path)));
@@ -403,10 +508,29 @@ function registerReading(plugin) {
   });
 
   return {
-    rememberReturn, recordPage,
+    rememberReturn, recordPage, resumeCurrent, returnToReading, addChapterLinks,
+    canReturn: view => returns.get(view)?.path === view.file.path,
+    canResume: view => settings.rememberProgress && !!find(view.file.path),
     jumpToChapter(view, line, ratio) {
       rememberReturn(view);
       jump(plugin, view, line, 0, ratio);
+      syncBookChapter(view, line);
+    },
+    currentLine(view) {
+      const scroller = scrollerFor(view);
+      return scroller?.clientHeight ? capture(plugin, view, scroller).line : undefined;
+    },
+    beginLayoutPreview(view) {
+      if (pending?.view === view) flush();
+      intent = null;
+      previewing = view;
+      const { file } = view;
+      const scroller = scrollerFor(view);
+      const top = scroller?.scrollTop;
+      return () => {
+        previewing = null;
+        if (view.file === file && scroller?.isConnected) scroller.scrollTop = top;
+      };
     },
     async setEnabled(enabled) {
       cancelPending();
