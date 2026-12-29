@@ -39,7 +39,11 @@ function fixture(panes = 1) {
     createDiv({ cls } = {}) { return cls ? controls[cls] = element() : element(); },
     createEl(tag, { text, attr }) {
       assert.equal(tag, 'button');
-      return controls[text] = { ...element(), attr };
+      const button = { ...element(), attr,
+        set textContent(value) { delete controls[this.label]; this.label = value; controls[value] = this; },
+      };
+      if (text) button.textContent = text;
+      return button;
     },
     addEventListener(name, fn) { this[name] = fn; },
     setAttribute(key, value) { this.attr[key] = value; },
@@ -50,25 +54,59 @@ function fixture(panes = 1) {
   const view = { containerEl: pane, file: { path: 'story.md' }, leaf: {}, getViewType: () => 'markdown' };
   view.leaf.view = view;
   const workspace = { activeLeaf: view.leaf, on(name, callback) { events[name] = callback; } };
-  api.module.exports.registerFocus({
+  const plugin = {
     active: true, app: { workspace }, registerEvent() {}, register: fn => { state.stop = fn; },
-    currentView: () => view, t: key => key, addCommand(command) { state.toggle = command.callback; },
+    currentView: () => view, t: key => key, addLocalizedCommand(command) { state.toggle = command.callback; },
     turnPage: direction => calls.push(direction), showReadingChapters: () => calls.push('chapters'),
     reading: { addChapterLinks() {}, canResume: () => state.history, canReturn: () => state.history,
       resumeCurrent: () => calls.push('resume'), returnToReading: () => calls.push('return') },
     previewReadingLayout: (view, panel, id, close) => {
       calls.push(id);
-      return () => { close(); return true; };
+      const cancel = () => { close(); return true; };
+      cancel.refreshLanguage = () => { state.previewLanguage = plugin.settings.language; };
+      return cancel;
     },
-  }, { prose: ['舒适长文', '36em', '1.9'] });
+  };
+  const refreshLanguage = api.module.exports.registerFocus(plugin, { prose: ['舒适长文', '36em', '1.9'] });
   const restored = () => {
     assert.deepEqual(pane.classList.all(), ['user-style']);
     assert.deepEqual(root.classList.all(), ['user-style']);
     assert.deepEqual(controls, {});
     assert.equal(keys.size, 0);
   };
-  return { pane, view, root, workspace, state, keys, restored, events, doc, controls, calls, Menu };
+  return { pane, view, root, workspace, state, keys, restored, events, doc, controls, calls, Menu, plugin, refreshLanguage, messages: api.module.exports.messages };
 }
+
+test('changing language relabels open focus controls and preserves the current layout preview', () => {
+  const { state, controls, plugin, refreshLanguage, messages, keys } = fixture();
+  const {translate} = require('../src/i18n.cjs');
+  plugin.settings = {language: 'zh'};
+  plugin.t = key => plugin.settings.language === 'en' ? messages[key] || translate('en', key) : key;
+  state.toggle();
+  controls['阅读'].click();
+  controls['更多'].click();
+  state.menu['舒适长文']();
+  const next = controls['下一屏'];
+  plugin.settings.language = 'en';
+  refreshLanguage();
+  assert.equal(controls.Next, next);
+  assert.equal(next.attr['aria-label'], 'Next screen');
+  assert.equal(controls.Prev.attr['aria-label'], 'Previous screen');
+  assert.equal(controls.Reading.attr['aria-expanded'], 'true');
+  assert.equal(state.previewLanguage, 'en');
+  assert.equal(controls['inkstone-reading-actions'].hidden, true);
+  keys.get('keydown')({key:'Escape'});
+  assert.equal(controls['inkstone-reading-actions'].hidden, false);
+  controls.More.click();
+  assert.deepEqual(Object.keys(state.menu), ['Long-form reading']);
+  plugin.settings.language = 'zh';
+  refreshLanguage();
+  assert.equal(controls['下一屏'], next);
+  assert.equal(next.attr['aria-label'], '下一屏');
+  controls['退出专注'].click();
+  refreshLanguage();
+  assert.deepEqual(controls, {});
+});
 
 test('temporary focus exits through button, command or Esc; dialogs have priority', () => {
   const { state, keys, restored, pane, root, controls } = fixture();

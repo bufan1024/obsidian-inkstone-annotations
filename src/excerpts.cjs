@@ -51,7 +51,8 @@ function buildExcerptLines({ template, sourceName, records, sourceLink, generate
     const label = labelForRecord ? labelForRecord(record) : translate(defaultLabel);
     const section = sectionAt(sections, record.from);
     const headingLink = section && linkForHeading ? linkForHeading(section.heading) : '';
-    const location = section ? translate('位置：{path}{link}', { path: section.path, link: headingLink ? `（${headingLink}）` : '' }) : source;
+    const link = headingLink ? translate('（{link}）', { link: headingLink }) : '';
+    const location = section ? translate('位置：{path}{link}', { path: section.path, link }) : source;
     const quotes = quoteLines(record.text);
     if (custom) {
       const fields = { index:index + 1, label:inlineLiteral(label), location, quote:quotes.join('\n'), thought:record.note || '' };

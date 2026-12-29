@@ -153,7 +153,7 @@ function registerFolderNote(plugin, command) {
     picker.setPlaceholder(t(command.placeholder));
     picker.open();
   }
-  plugin.addCommand({ id: command.id, name: t(command.name), callback: chooseFolder });
+  plugin.addLocalizedCommand({ id: command.id, name: command.name, callback: chooseFolder });
 }
 
 function registerLibrary(plugin) {

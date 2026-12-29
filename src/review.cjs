@@ -398,7 +398,7 @@ function registerReview(plugin) {
     };
     modal.open();
   };
-  plugin.addCommand({id: 'review-annotations', name: t('墨读：跨笔记回顾'), callback: () => plugin.reviewAnnotations()});
+  plugin.addLocalizedCommand({id: 'review-annotations', name: '墨读：跨笔记回顾', callback: () => plugin.reviewAnnotations()});
   for (const event of ['file-menu', 'files-menu']) plugin.registerEvent(app.workspace.on(event, (menu, selected) => {
     const files = Array.isArray(selected) ? selected : [selected];
     if (files.some(file => file?.extension === 'md' || Array.isArray(file?.children))) {

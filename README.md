@@ -6,11 +6,13 @@ Highlight a passage in Obsidian, add a thought beside it, then turn your annotat
 
 **[Install the plugin](https://community.obsidian.md/plugins/inkstone-annotations)** · **[Install and update](#install-and-update)** · **[Mobile previews](#mobile-previews)** · **[All 25 commands](#commands-and-undo)** · **[☆ Star Inkstone on GitHub](https://github.com/bufan1024/obsidian-inkstone)**
 
-This guide covers **Inkstone Annotations 1.4.0** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
+This guide covers **Inkstone Annotations 1.4.1** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
 
-The plugin starts in Simplified Chinese. **To use English**, open **Settings → Inkstone Annotations**, select **English** under **Interface language**, then disable and re-enable the plugin to refresh the command names.
+The plugin starts in Simplified Chinese. **To use English**, open **Settings → Inkstone Annotations**, select **English** under **Interface language**. The change takes effect immediately.
 
-**New in 1.4.0** · [Mark across paragraphs](#mark-across-paragraphs) · [Review and select excerpts](#review-and-reuse-excerpts) · [Navigate chapters](#reading-and-chapters) · [Preview layouts](#toolbar-reading-settings-and-paging)
+**New in 1.4.1** · The sidebar, reading controls and commands now follow your language choice immediately. In English, new exports use filenames such as `Journal - Inkstone excerpts.md` and `Collected Inkstone excerpts.md`. Existing files and your custom labels stay unchanged.
+
+**Reading and annotation** · [Mark across paragraphs](#mark-across-paragraphs) · [Review and select excerpts](#review-and-reuse-excerpts) · [Navigate chapters](#reading-and-chapters) · [Preview layouts](#toolbar-reading-settings-and-paging)
 
 ## Try it on one note
 
@@ -42,7 +44,7 @@ These simulated phone views show the English interface and sample notes. Tap an 
 
 1. Open the target vault. Go to **Settings → Community plugins** and turn off Restricted mode if needed.
 2. Choose **Browse**, search for **Inkstone Annotations**, then choose **Install → Enable**. You can also start from **Add to Obsidian** on the [plugin listing](https://community.obsidian.md/plugins/inkstone-annotations).
-3. Close the welcome message if it appears. In **Settings → Inkstone Annotations**, set **Interface language** to **English**. Disable and re-enable the plugin once to refresh the commands.
+3. Close the welcome message if it appears. In **Settings → Inkstone Annotations**, set **Interface language** to **English**.
 4. Select a few words in a Markdown note. Choose **Mark** or **Thought** on the toolbar, or search for **Inkstone** in the command palette.
 
 To add the companion theme, open **Settings → Appearance → Themes → Manage**, find **Inkstone**, choose **Install and use**, and set the color scheme to **Light**. Install and enable the plugin separately. You can keep another theme if you prefer.
@@ -60,7 +62,7 @@ Check each community listing for the version currently available. If you install
 
 Quit Obsidian and put `main.js`, `styles.css` and `manifest.json` from the same release in `.obsidian/plugins/inkstone-annotations/` inside your vault. Substitute your configuration folder if it differs from `.obsidian`. For updates, back up the old files, replace just those three files and keep `data.json`. Reopen Obsidian and enable the plugin. If it doesn’t appear, check for an extra nested folder.
 
-[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) includes theme **1.7.0** and plugin **1.4.0**.
+[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) includes theme **1.7.0** and plugin **1.4.0**. After installing the kit, update the plugin separately to get **1.4.1**.
 
 The optional installer belongs to the [upstream theme repository](https://github.com/bufan1024/obsidian-inkstone) or its reading kit, and is not included here. Run the following only from the upstream checkout or extracted kit:
 
@@ -179,7 +181,7 @@ With the Inkstone light theme active, choose **Reading → More** in focused rea
 
 The toolbar offers **Copy**, **Mark**, **Thought** and **More**. The mark icon previews the color or grayscale line style. For complex selections in reading view, **Copy quote with source** copies the text with a link to the note. Scroll or press `Esc` to dismiss the toolbar. If you turn off **Quick annotation toolbar**, the context menu and command palette remain available.
 
-Choose Simplified Chinese or English in plugin settings. The language is independent of Obsidian’s language. Re-enable the plugin after changing it to refresh command names. Existing hotkeys stay assigned. Use **Color meanings** for labels such as “Key idea” or “Check later.” These labels appear in menus, the sidebar and exports. The stored markup and colors stay unchanged. Clear a label to restore the default.
+Choose Simplified Chinese or English in plugin settings. The language is independent of Obsidian’s language. Commands update as soon as you switch languages. Existing hotkeys stay assigned. Use **Color meanings** for labels such as “Key idea” or “Check later.” These labels appear in menus, the sidebar and exports. The stored markup and colors stay unchanged. Clear a label to restore the default.
 
 In plugin settings, **Apply a reading preset** immediately applies a standard, long-form, compact or e-ink layout. The e-ink preset enables grayscale. The others preserve the current display mode. You can adjust any preset afterward.
 

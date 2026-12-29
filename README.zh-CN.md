@@ -6,9 +6,11 @@
 
 **[安装插件](https://community.obsidian.md/plugins/inkstone-annotations)** · **[安装与更新](#安装与更新)** · **[手机预览](#手机预览)** · **[全部 25 个命令](#完整命令与撤销)** · **[☆ 在 GitHub 上支持墨读](https://github.com/bufan1024/obsidian-inkstone)**
 
-本指南适用于 **Inkstone Annotations 1.4.0**，需要 Obsidian **1.10.6 或更高版本**。标注和想法保存在原笔记中，阅读、检索和导出都在本地完成，无需账户。配套的 [Inkstone 1.7.0 浅色主题](https://community.obsidian.md/themes/inkstone) 可单独安装，提供中文长文和漫画排版。
+本指南适用于 **Inkstone Annotations 1.4.1**，需要 Obsidian **1.10.6 或更高版本**。标注和想法保存在原笔记中，阅读、检索和导出都在本地完成，无需账户。配套的 [Inkstone 1.7.0 浅色主题](https://community.obsidian.md/themes/inkstone) 可单独安装，提供中文长文和漫画排版。
 
-**1.4.0 新功能**　[跨段划线](#跨段划线) · [看上下文、挑摘录、保存专题](#回顾和复用摘录) · [专注翻屏与章节导航](#阅读与书目) · [试读排版](#快捷条阅读设置与翻页)
+**1.4.1 更新**　切换语言后，命令、侧栏和阅读工具会立即更新。英文模式下，新建的单篇摘录和汇总文件使用英文名称。已有文件和自定义标签保持原样。
+
+**阅读与标注**　[跨段划线](#跨段划线) · [看上下文、挑摘录、保存专题](#回顾和复用摘录) · [专注翻屏与章节导航](#阅读与书目) · [试读排版](#快捷条阅读设置与翻页)
 
 ## 第一次使用
 
@@ -58,7 +60,7 @@
 
 关闭 Obsidian，把同一版本的 `main.js`、`styles.css` 和 `manifest.json` 放到笔记库的 `.obsidian/plugins/inkstone-annotations/`。使用自定义配置目录时，把 `.obsidian` 换成实际目录名。手动更新前先备份，只替换这三个文件，保留 `data.json`。重启 Obsidian 后启用插件。若找不到插件，检查是否多嵌套了一层目录。
 
-[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) 包含主题 **1.7.0** 和插件 **1.4.0**。使用[上游主题仓库](https://github.com/bufan1024/obsidian-inkstone)或合集中的安装脚本时（本独立插件仓库不含安装器），在根目录先预览计划，再执行更新。
+[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) 包含主题 **1.7.0** 和插件 **1.4.0**。安装合集后，请单独更新插件到 **1.4.1**。使用[上游主题仓库](https://github.com/bufan1024/obsidian-inkstone)或合集中的安装脚本时（本独立插件仓库不含安装器），在根目录先预览计划，再执行更新。
 
 ```sh
 python3 scripts/install.py --vault "/你的笔记库路径" --update --plugin-only --dry-run
@@ -169,7 +171,7 @@ python3 scripts/install.py --vault "/你的笔记库路径" --update --plugin-on
 
 快捷条提供「复制」「划线」「写想法」「更多」。「划线」图标会预示下一笔的颜色或灰阶线型。阅读视图中遇到无法直接标注的复杂选区时，可用「复制为引用并附出处」保留选文和笔记链接。滚动或按 `Esc` 可收起普通快捷条。关闭「快捷标注条」后，仍能使用右键菜单和命令面板。
 
-在「设置 → Inkstone Annotations」选择「简体中文」或 **English**。默认中文，不自动跟随 Obsidian。切换后关闭再启用插件以更新命令名称，已有快捷键保留。「颜色含义」可将高亮命名为「重点」「待核实」等，菜单、侧栏和摘录都会显示别名，原有标记格式和颜色保持不变。留空恢复默认名称。
+在「设置 → Inkstone Annotations」选择「简体中文」或 **English**。默认中文，不自动跟随 Obsidian。切换后界面与命令名称立即更新，已有快捷键保留。「颜色含义」可将高亮命名为「重点」「待核实」等，菜单、侧栏和摘录都会显示别名，原有标记格式和颜色保持不变。留空恢复默认名称。
 
 **先试读，再保存**　启用 Inkstone 浅色主题，进入专注阅读，从「阅读 → 更多」选择预设。对照当前窗格里的正文调整行宽和行高，点「应用到本库」保存。点「取消」或按 `Esc` 会回到原来的位置。试读时滚动不会改写续读记录。
 

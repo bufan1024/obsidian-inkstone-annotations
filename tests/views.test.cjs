@@ -92,7 +92,7 @@ function setup() {
   module.exports.registerExcerptActions(plugin);
   const Sidebar = module.exports.createSidebarClass(plugin);
   const view = new Sidebar({});
-  return { view, plugin, workspace, vault, calls, items, get context() { return context; }, setContext: value => { context = value; } };
+  return { view, plugin, workspace, vault, calls, items, messages: module.exports.messages, get context() { return context; }, setContext: value => { context = value; } };
 }
 
 const searchInput = view => allNodes(view.contentEl).find(node => node.tagName === 'input' && node.attributes['aria-label'] === '搜索摘录和想法');
@@ -247,7 +247,7 @@ test('switching notes resets current-note filters and empty notes remain distinc
 test('language and custom color labels refresh without changing persisted filter values', async () => {
   const fixture = setup();
   let customLabel = '需要复习';
-  fixture.plugin.annotationLabel = record => record.kind === 'underline' ? '下划线' : record.color === 'yellow' ? customLabel : '其他高亮';
+  fixture.plugin.annotationLabel = record => record.color === 'yellow' ? customLabel : fixture.plugin.t(record.kind === 'underline' ? '下划线' : '高亮');
   await fixture.view.onOpen();
   const filter = allNodes(fixture.view.contentEl).find(node => node.tagName === 'select');
   const yellow = filter.children.find(option => option.value === 'yellow');
@@ -256,14 +256,18 @@ test('language and custom color labels refresh without changing persisted filter
   filter.dispatchEvent(new Event('change'));
   assert.match(text(cards(fixture.view)[0]), /需要复习/);
   customLabel = 'Review';
-  fixture.plugin.t = (source, params = {}) => {
-    const translated = ({ '当前笔记标注': 'Current note annotations', '搜索摘录和想法': 'Search excerpts and thoughts', '导出筛选结果（{count}）': 'Export matches ({count})', '{shown} / {total} 条标注': '{shown} / {total} annotations' })[source] || source;
-    return translated.replace(/\{(\w+)\}/g, (_, name) => params[name]);
-  };
+  const scope = {module: {exports: {}}, annotationViews: {messages: fixture.messages}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/i18n.cjs'), 'utf8'), scope);
+  fixture.plugin.t = (key, params) => scope.module.exports.translate('en', key, params);
   fixture.view.render();
   assert.equal(filter.value, 'yellow');
   assert.equal(yellow.textContent, 'Review');
   assert.equal(fixture.view.getDisplayText(), 'Current note annotations');
+  assert.equal(fixture.view.controls.title.textContent, 'Current note annotations');
+  assert.equal(fixture.view.controls.search.placeholder, 'Search excerpts or thoughts');
+  assert.equal(fixture.view.controls.missing.attributes['aria-label'], 'Without thoughts');
+  assert.equal(fixture.view.controls.more.attributes['aria-label'], 'Copy excerpts and more');
+  assert.equal(fixture.view.controls.source.attributes['aria-label'], 'Current note: 阅读/笔记.md');
   assert.ok(button(fixture.view, 'Export matches (1)'));
   assert.match(text(fixture.view.contentEl), /1 \/ 2 annotations/);
   assert.match(text(cards(fixture.view)[0]), /Review/);

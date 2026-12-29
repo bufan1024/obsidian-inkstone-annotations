@@ -73,6 +73,7 @@ test('translation hooks return templates and preserve custom record labels', () 
     ['来源：{link}', 'Source: {link}'],
     ['快照生成时间：{generatedAt}', 'Snapshot created: {generatedAt}'],
     ['位置：{path}{link}', 'Section: {path}{link}'],
+    ['（{link}）', ' ({link})'],
     ['备注：', 'Note:'],
   ]);
   const lines = render({
@@ -88,7 +89,7 @@ test('translation hooks return templates and preserve custom record labels', () 
   assert.equal(lines[0], '# 原笔记 · Inkstone excerpts');
   assert.ok(lines.includes('Source: [原文](source.md)'));
   assert.ok(lines.includes(`Snapshot created: ${generatedAt}`));
-  assert.ok(lines.includes('Section: Part（[Go](safe.md)）'));
+  assert.ok(lines.includes('Section: Part ([Go](safe.md))'));
   assert.ok(lines.includes('## 1. Review'));
   assert.ok(lines.includes('Note:'));
 });

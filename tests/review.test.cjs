@@ -78,7 +78,7 @@ function setup(reviewTopics = []) {
     create: async (path,body) => {created.push({path,body});return {path};},
   };
   const plugin = {
-    app:{vault,workspace}, settings:{reviewTopics}, active:true, modals:new Set(), addCommand:item=>commands.push(item), registerEvent(){},
+    app:{vault,workspace}, settings:{reviewTopics}, active:true, modals:new Set(), addLocalizedCommand:item=>commands.push(item), registerEvent(){},
     t:(source,params) => source.replace(/\{(\w+)\}/g,(_,key)=>params[key]),
     selectedMarkdownFiles: selected => [...new Set(selected.flatMap(item=>item.children||[item]))],
     recordsFor: snapshot=>core.parseAnnotations(snapshot),

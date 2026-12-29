@@ -39,7 +39,7 @@ function fixture({headings, line} = {}) {
     app: { workspace }, active: true, modals: new Set(), t: (source, params) => source.replace(/\{(\w+)\}/g, (_, name) => params[name]),
     headingsFor: () => headings || [{ heading: '甲', position: { start: { line: 1, offset: 2 } } }, { heading: '乙', position: { start: { line: 3, offset: 9 } } }],
     getAnnotationContext: () => context, reading: { currentLine: () => line, jumpToChapter: (...params) => jumps.push(params) },
-    addCommand: value => { command = value; },
+    addLocalizedCommand: value => { command = value; },
   };
   api.module.exports.registerChapters(plugin);
   command.callback();

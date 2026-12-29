@@ -65,7 +65,7 @@ function fixture(settings = {}) {
   const plugin = {
     active: true, settings, modals: new Set(), sections: new WeakMap(),
     app: { workspace, metadataCache, vault: { on, getAbstractFileByPath: value => value === file.path ? file : null } },
-    currentView: () => view, addCommand(command) { commands[command.id] = command.callback; },
+    currentView: () => view, addLocalizedCommand(command) { commands[command.id] = command.callback; },
     t: (key, params) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]),
     saveData: async data => saves.push(JSON.parse(JSON.stringify(data))),
     registerEvent() {}, register: cb => { cleanup = cb; }, registerMarkdownPostProcessor: cb => { render = cb; },
@@ -321,6 +321,24 @@ function bookLinks(f, comic = false) {
   list.children = links.map(link => ({ querySelectorAll: () => [link] }));
   return { list, links, files, render: () => f.render({ querySelectorAll: () => links }, { sourcePath: 'index.md' }) };
 }
+
+test('refreshing the language updates existing resume buttons but preserves chapter names and history', () => {
+  const f = fixture({ rememberProgress: true, readingHistory: [{ path: '目录/book.md', ratio: .42 }] });
+  const { list, links, render } = bookLinks(f);
+  render();
+  const original = [list.banner, links[0].inline];
+  assert.equal(list.banner.textContent, '继续阅读 · 上卷 · 本文 42%');
+  f.doc.querySelectorAll = () => original;
+  f.view.contentEl.querySelectorAll = () => links;
+  const { messages } = f.scope.module.exports;
+  const format = f.plugin.t;
+  f.plugin.t = (key, params) => format(messages[key] || key, params);
+  f.controller.refreshLinks();
+  assert.ok(original.every(button => button.removed));
+  assert.equal(list.banner.textContent, 'Continue · 上卷 · 42% of this note');
+  assert.equal(links[0].inline.textContent, 'Resume at 42%');
+  assert.equal(f.saves.length, 0);
+});
 
 test('book and comic lists offer one latest chapter shortcut, preserving the individual links', async () => {
   for (const comic of [false, true]) {

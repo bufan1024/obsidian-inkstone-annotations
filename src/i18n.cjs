@@ -88,7 +88,7 @@ const ENGLISH = Object.freeze({
   '恢复默认': 'Reset to defaults',
   '界面语言': 'Interface language',
   '界面语言 / Interface language': 'Interface language',
-  '更改后重新启用插件，以更新命令名称。': 'Re-enable the plugin after changing the language to update command names.',
+  '界面和命令名称会立即更新，已有快捷键保持不变。': 'Labels and commands update immediately. Your hotkeys stay the same.',
   '中文': 'Chinese',
   '简体中文': 'Simplified Chinese',
   '英语': 'English',
@@ -224,12 +224,14 @@ const ENGLISH = Object.freeze({
   '修改范围不能重叠。': 'Change ranges must not overlap.',
   '原文': 'Source',
   '墨读摘录': 'Inkstone excerpts',
+  '{name}-墨读摘录': '{name} - Inkstone excerpts',
   '汇总墨读摘录': 'Collect Inkstone excerpts',
   '墨读摘录汇总': 'Collected Inkstone excerpts',
   '所选笔记没有墨读标注。': 'The selected notes have no Inkstone annotations.',
   '来源：{link}': 'Source: {link}',
   '快照生成时间：{generatedAt}': 'Snapshot generated: {generatedAt}',
   '位置：{path}{link}': 'Location: {path}{link}',
+  '（{link}）': ' ({link})',
   '备注：': 'Thought:',
 });
 

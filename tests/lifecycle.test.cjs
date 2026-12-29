@@ -35,7 +35,10 @@ function fixture() {
     setDesc() { return this; }
     setHeading() { this.heading = true; return this; }
     addToggle(callback) { callback({ setValue() { return this; }, onChange() {} }); return this; }
-    addDropdown(callback) { callback({ addOptions() { return this; }, setValue() { return this; }, onChange() {} }); return this; }
+    addDropdown(callback) {
+      callback({ addOptions() { return this; }, setValue() { return this; }, onChange: fn => { this.change = fn; } });
+      return this;
+    }
     addTextArea(callback) { callback({ inputEl:{}, setValue() { return this; }, setPlaceholder() { return this; }, onChange() {} }); return this; }
     addText(callback) { callback({ setValue() { return this; }, setPlaceholder() { return this; }, onChange() {} }); return this; }
     addButton(callback) {
@@ -143,6 +146,45 @@ async function start(f, data) {
   await plugin.loadSettings();
   return plugin;
 }
+
+test('changing the language updates registered commands in place without losing shortcuts or user text', async () => {
+  const f = fixture();
+  const plugin = await start(f, {language: 'zh', colorLabels: {yellow: '原文'}});
+  const registered = [];
+  const button = { setAttribute(key, value) { this[key] = value; } };
+  const mark = { ...button, textContent: '原文' };
+  Object.assign(plugin, {
+    app: {workspace: {getLeavesOfType: () => []}},
+    addCommand(command) {
+      command.name = 'Inkstone Annotations: ' + command.name;
+      registered.push(command);
+      return command;
+    },
+    commandLabels: [], toolbars: new Map(), documents: [{querySelectorAll: () => [mark]}],
+    annotationRibbon: {...button}, pageButtons: [{button, label:'墨读：上一屏'}],
+    refreshFocusLanguage() {}, reading: {refreshLinks() {}},
+  });
+  const callback = () => {};
+  plugin.addLocalizedCommand({ id: 'annotate', name: '墨读：标注与想法', callback });
+  const tab = new f.SettingsTab({}, plugin);
+  tab.containerEl = {empty() { f.settings.length = 0; }, createEl() {}};
+  tab.display();
+  for (const language of ['en','zh','en']) {
+    await f.settings.find(setting => setting.name.includes('Interface language')).change(language);
+    const english = language === 'en';
+    const label = english ? 'Inkstone: Annotations and thoughts' : '墨读：标注与想法';
+    assert.equal(registered.length, 1);
+    assert.equal(registered[0].id, 'annotate');
+    assert.equal(registered[0].callback, callback);
+    assert.equal(registered[0].name, 'Inkstone Annotations: ' + label);
+    assert.equal(plugin.annotationRibbon['aria-label'], label);
+    assert.equal(button.title, english ? 'Inkstone: Previous screen' : '墨读：上一屏');
+    assert.equal(mark['aria-label'], english ? 'Edit annotation: 原文' : '编辑标注：原文');
+    assert.equal(f.saved.language, language);
+    assert.equal(f.saved.colorLabels.yellow, '原文');
+    if (english) assert.doesNotMatch(f.settings.map(setting => setting.name).join(' '), /\p{Script=Han}/u);
+  }
+});
 
 test('welcome waits for manual enable and stays dismissed after reading, closing, or re-enabling', async () => {
   for (const dismiss of ['开始阅读', 'close']) {
