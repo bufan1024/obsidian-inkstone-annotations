@@ -2,7 +2,7 @@
 
 function visibleAnnotations(records, selections, livePreview) {
   if (!livePreview) return [];
-  return records.filter(record => !selections.some(selection => {
+  return records.filter(record => !record.native && !selections.some(selection => {
     const end = record.referenceTo ?? record.to;
     if (selection.from === selection.to) return selection.from >= record.from && selection.from <= end;
     return selection.from < end && selection.to > record.from;

@@ -567,7 +567,9 @@ test('Escape outside a dirty composer discards its archived session draft', () =
   let discarded = false;
   menu.inkstoneGetDraft = () => discarded ? null : {note:'不要保留',quote:'宿主原文'};
   menu.inkstoneDiscardDraft = () => {discarded = true;};
-  fixture.plugin.sessionDrafts = new Map([['host.md',{note:'旧草稿'}]]);
+  fixture.plugin.hideToolbars();
+  assert.equal(fixture.plugin.sessionDrafts.get('host.md').note,'不要保留');
+  fixture.plugin.toolbars.set(doc,menu);
   const events = {};
   fixture.plugin.documents.delete(doc);
   fixture.plugin.registerDomEvent = (_doc,name,callback) => {events[name]=callback;};
@@ -658,4 +660,226 @@ test('exporting 2000 current headings avoids a full-document protection scan per
   const elapsed = Number(process.hrtime.bigint() - started) / 1e6;
   assert.equal(lines.filter(line=>line.startsWith('位置：')).length,2000);
   assert.ok(elapsed < 3000, `2000 headings blocked the synchronous export for ${Math.round(elapsed)} ms`);
+});
+
+test('a later underline or unrelated cancel cannot erase a recoverable thought in the same note', async () => {
+  const f = pluginFixture('第一句。第二句。');
+  const {plugin} = f;
+  const saved = {note:'未保存',quote:'第一句'};
+  plugin.sessionDrafts = new Map([['host.md',saved]]);
+  plugin.saveData = async () => {};
+  plugin.applyPlan = async (capture,plan) => f.setText(core.applyChanges(capture.snapshot,plan.changes));
+  f.openIdea(4,7).onCancel();
+  assert.equal(plugin.sessionDrafts.get('host.md'),saved);
+  await plugin.commit({...plugin.getAnnotationContext(),from:4,to:7},{kind:'underline'});
+  assert.equal(plugin.sessionDrafts.get('host.md'),saved);
+});
+
+test('repeated headings link to unambiguous ancestors only', () => {
+  const text = '# 甲\n## 回顾\n正文\n# 乙\n## 回顾\n<u class="inkstone-underline">内容</u>';
+  const f=pluginFixture(text);
+  f.plugin.app.metadataCache={getFileCache:()=>({headings:[...text.matchAll(/^(#+) (.*)$/gm)].map(m=>({heading:m[2],level:m[1].length,position:{start:{offset:m.index}}}))})};
+  f.plugin.app.fileManager={generateMarkdownLink:(_file,_target,sub)=>'[[原文'+sub+']]'};
+  const result=f.plugin.excerptLines(f.view.file,text,'export.md','now').join('\n');
+  assert.match(result,/\[\[原文#乙#回顾\]\]/);
+});
+
+test('identical heading paths fall back to the note', () => {
+  const text = '# 回顾\n# 回顾\n<u class="inkstone-underline">内容</u>';
+  const f=pluginFixture(text);
+  f.plugin.app.metadataCache={getFileCache:()=>({headings:[0,5].map(offset=>({heading:'回顾',level:1,position:{start:{offset}}}))})};
+  f.plugin.app.fileManager={generateMarkdownLink:(_file,_target,sub)=>'[[原文'+sub+']]'};
+  assert.equal(f.plugin.sourceLinkFor(f.view.file,text,'export.md',f.plugin.getAnnotationContext().records[0]),'[[原文]]');
+});
+
+test('read-only highlights never take over the native editor or accept marking commands', async () => {
+  const f = pluginFixture('==原生== 与 <u class="inkstone-underline">已有</u>');
+  const { plugin } = f;
+  assert.equal(plugin.getAnnotationContext().records.length,1);
+  plugin.settings.nativeHighlights = true;
+  const context=plugin.getAnnotationContext();
+  assert.equal(context.records.length,2);
+  assert.equal(plugin.annotationLabel(context.records[0]),'原生高亮');
+  await assert.rejects(()=>plugin.commit({...context,from:2,to:4},{kind:'underline'}),/只读/);
+  plugin.settings.nativeHighlights=false;
+  assert.equal(plugin.getAnnotationContext().records.length,1);
+});
+
+test('filtered exports and clipboard retain only chosen current records and reject later source edits', async () => {
+  const f = pluginFixture('<u class="inkstone-underline">第一句</u> 和 <u class="inkstone-underline">第二句</u>');
+  const {plugin,view} = f;
+  const files=[], copies=[];
+  plugin.app.fileManager = {generateMarkdownLink:()=> '[[host]]'};
+  plugin.app.vault = {getAbstractFileByPath(){},async create(path,text){files.push(text);return {path}}};
+  plugin.app.workspace.getLeaf=()=>({openFile:async()=>{}});
+  view.containerEl.ownerDocument.defaultView = {navigator:{clipboard:{writeText:async value=>copies.push(value)}}};
+  const context=plugin.getAnnotationContext(), only=[context.records[1]];
+  await plugin.exportAnnotations(context,only);
+  assert.match(files[0],/第二句/);
+  assert.doesNotMatch(files[0],/第一句/);
+  assert.equal(plugin.lastExport.count,1);
+  await plugin.copyExcerpts(context,only,true);
+  assert.deepEqual(copies,['第二句']);
+  await plugin.copyExcerpts(context,only);
+  assert.match(copies[1],/> 第二句/);
+  f.setText('已更新');
+  await plugin.exportAnnotations(context,only);
+  assert.equal(files.length,1);
+  assert.match(f.notices.at(-1),/变化/);
+});
+
+test('the reading selection maps only plain ranges before or after formatting', () => {
+  const text='前文 **重复** [[书|重复]] 重复';
+  const {plugin,view}=pluginFixture(text);
+  const doc=view.containerEl.ownerDocument;
+  const node={nodeValue:'前文 重复 重复 重复'};
+  const p={contains:()=>true};
+  node.parentElement={closest:selector=>selector==='p'?p:null};
+  const range={startContainer:node,endContainer:node,startOffset:9,endOffset:11};
+  doc.getSelection=()=>({isCollapsed:false,getRangeAt:()=>range});
+  doc.createTreeWalker=()=>{let done=false;return {nextNode:()=>done?null:(done=true,node)}};
+  plugin.readingSection=()=>({snapshot:text,lineOffset:0,projection:core.projectReadingParagraph(text)});
+  assert.equal(plugin.captureReading(view).from,text.lastIndexOf('重复'));
+  range.startOffset=0;
+  assert.throws(()=>plugin.captureReading(view),/复杂格式/);
+});
+
+test('explicit unsupported selection actions cannot switch a different note into the editor', async () => {
+  const f=pluginFixture('**粗体**'), doc=f.node.ownerDocument;
+  const controls=[];
+  doc.createDocumentFragment=()=>({append(){}});
+  doc.createTextNode=text=>text;
+  doc.createElement=()=>({addEventListener(type,fn){if(type==='click')controls.push(fn)}});
+  doc.getSelection=()=>({toString:()=> '粗体'});
+  const states=[];
+  f.view.leaf.getViewState=()=>({state:{mode:'preview',file:'host.md'}});
+  f.view.leaf.setViewState=async value=>states.push(value.state);
+  f.plugin.selectionError(new Error('此选区含有复杂格式，请切换到编辑视图标注。'));
+  assert.equal(controls.length,2);
+  f.setText('已切换');
+  await controls[0]();
+  assert.deepEqual(states,[]);
+  f.plugin.selectionError(new Error('此段含有复杂格式，请切换到编辑视图标注。'));
+  await controls[2]();
+  assert.deepEqual(states.map(s=>s.mode),['source']);
+});
+
+test('the thought popover stays within a keyboard-reduced, translated viewport', () => {
+  const {plugin,view}=pluginFixture();
+  view.contentEl.getBoundingClientRect=()=>({left:0,top:0,width:360});
+  const style={};
+  const visualViewport={offsetLeft:20,offsetTop:110,width:300,height:210};
+  const toolbar={style,ownerDocument:{defaultView:{innerWidth:360,innerHeight:680,visualViewport}},
+    getBoundingClientRect:()=>({height:Math.min(340,parseFloat(style.maxHeight)||340),width:Math.min(300,parseFloat(style.maxWidth)||300)})};
+  plugin.positionToolbar(toolbar,{view},{top:600,bottom:630,width:40,left:264,height:30});
+  assert.equal(style.maxHeight,'194px');
+  assert.equal(style.maxWidth,'284px');
+  assert.equal(style.top,'118px');
+  assert.equal(style.left,'28px');
+});
+
+test('scene presets save once, preserve native font preferences and opt into monochrome only for e-ink', async () => {
+  const {plugin,view}=pluginFixture();
+  const saved=[];
+  plugin.saveData=async data=>saved.push({...data});
+  plugin.settings.customFont='保持原样';
+  await plugin.applyReadingPreset('prose');
+  assert.equal(saved[0].readingLineWidth,'36em');
+  assert.equal(saved[0].readingLineHeight,'1.9');
+  assert.equal(saved[0].monochrome,false);
+  await plugin.applyReadingPreset('compact');
+  assert.equal(saved[1].readingLineWidth,'48em');
+  assert.equal(saved[1].readingLineHeight,'1.6');
+  await plugin.applyReadingPreset('paper');
+  assert.equal(saved[2].monochrome,true);
+  assert.equal(saved[2].readingLineHeight,'1.85');
+  assert.equal(saved[2].customFont,'保持原样');
+  assert.equal(view.getViewData(),'<u class="inkstone-underline">宿主原文</u>');
+});
+
+test('native-only and mixed reading paragraphs navigate in source order without edit handlers on native marks', async () => {
+  for(const mixed of [false,true]){
+    const text='==甲==\n\n'+(mixed?'<u class="inkstone-underline">乙</u>':'==乙==')+'\n\n==丙==';
+    const {plugin,view,notices}=pluginFixture(text);
+    plugin.settings.nativeHighlights=true;
+    const doc=view.containerEl.ownerDocument;
+    const visits=[];
+    const nodes=['甲','乙','丙'].map((textContent,i)=>({
+      textContent,dataset:{},setAttribute(name,value){this[name]=value;},
+      getBoundingClientRect:()=>({height:16,top:i*40+20,bottom:i*40+36}),
+      focus(){doc.activeElement=this;},scrollIntoView(){visits.push(this.textContent);}
+    }));
+    const section={querySelectorAll:selector=>nodes.filter((node,i)=>mixed&&i===1 ? selector.includes('u.inkstone-underline'):selector.includes('mark:not('))};
+    plugin.processReadingSection(section,{sourcePath:'host.md',getSectionInfo:()=>({text,lineStart:0,lineEnd:4})});
+    plugin.app.workspace.setActiveLeaf=()=>{};
+    view.contentEl.querySelector=()=>null;
+    view.contentEl.querySelectorAll=selector=>nodes.filter(n=>{
+      const offset=n.dataset.inkstoneFrom ?? n.dataset.inkstoneNative;
+      return offset != null && (!selector.includes('=') || selector.includes('"'+offset+'"'));
+    });
+    for(const direction of [1,1,1,-1,-1]) await plugin.navigateAnnotation(direction);
+    assert.deepEqual(visits,['甲','乙','丙','乙','甲']);
+    assert.equal(nodes[0].role,undefined);
+    assert.equal(nodes[0].dataset.inkstoneFrom,undefined);
+    assert.deepEqual(notices,[]);
+  }
+});
+
+test('Escape consumes only the top toolbar before it can exit focus mode and respects IME composition', () => {
+  const f=pluginFixture(), events={}, doc=f.node.ownerDocument;
+  f.plugin.documents.delete(doc);
+  f.plugin.registerDomEvent=(_doc,name,callback)=>{events[name]=callback;};
+  f.plugin.bindDocument(doc);
+  f.plugin.toolbars.set(doc,{remove(){}});
+  const event={key:'Escape',target:{},isComposing:true,preventDefault(){this.defaultPrevented=true;}};
+  events.keydown(event);
+  assert.equal(f.plugin.toolbars.size,1);
+  event.isComposing=false;
+  events.keydown(event);
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(f.plugin.toolbars.size,0);
+  event.defaultPrevented=false;
+  events.keydown(event);
+  assert.equal(event.defaultPrevented,false);
+});
+
+test('a synchronous editor-change during save must not archive the thought just saved', async () => {
+  const f=pluginFixture('一条观点');
+  const {plugin}=f;
+  const ui=f.openIdea();
+  const menu=plugin.toolbars.get(f.node.ownerDocument);
+  menu.inkstoneGetDraft=()=>({note:'刚保存',quote:'一条观点'});
+  plugin.applyPlan=async (capture,plan)=>{
+    f.setText(core.applyChanges(capture.snapshot,plan.changes));
+    plugin.hideToolbars();
+  };
+  plugin.saveData=async()=>{};
+  await ui.onSaveNote('刚保存',{kind:'underline'});
+  assert.equal(plugin.getAnnotationContext().records[0].note,'刚保存');
+  assert.equal(plugin.sessionDrafts?.size ?? 0,0);
+});
+
+test('a second thought with identical quoted text does not own the archived draft', () => {
+  const f=pluginFixture('同一句。同一句。');
+  f.plugin.sessionDrafts=new Map([['host.md',{quote:'同一句',note:'第一句的想法'}]]);
+  f.openIdea(4,7).onCancel();
+  assert.equal(f.plugin.sessionDrafts.get('host.md')?.note,'第一句的想法');
+});
+
+test('an editor-change during another save keeps an earlier draft until that exact copied note is saved', async () => {
+  const f=pluginFixture('甲乙'), {plugin}=f;
+  const ui=f.openIdea(1,2);
+  const earlier={quote:'甲',note:'保留的内容'};
+  plugin.sessionDrafts=new Map([['host.md',earlier]]);
+  plugin.toolbars.get(f.node.ownerDocument).inkstoneGetDraft=()=>({note:'新',quote:'乙'});
+  plugin.applyPlan=async (capture,plan)=>{
+    f.setText(core.applyChanges(capture.snapshot,plan.changes));
+    plugin.hideToolbars();
+  };
+  plugin.saveData=async()=>{};
+  await ui.onSaveNote('新',{kind:'underline'});
+  assert.equal(plugin.sessionDrafts.get('host.md'),earlier);
+  earlier.copied=true;
+  await plugin.commit({...plugin.getAnnotationContext(),from:0,to:1},{kind:'underline',note:'保留的内容'});
+  assert.equal(plugin.sessionDrafts.size,0);
 });

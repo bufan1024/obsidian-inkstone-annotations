@@ -431,3 +431,126 @@ test('rendering dense notes reads annotation positions in linear work', async ()
   assert.equal(lastOrdinal.textContent, '128');
   assert.ok(positionReads <= 1024, `128 annotations required ${positionReads} array position reads`);
 });
+
+test('filtered export and both copy menus retain source records while the full export remains available', async () => {
+  const fixture = setup();
+  const exports = [], menus = [];
+  fixture.plugin.exportAnnotations = (...args) => exports.push(args);
+  fixture.plugin.showExcerptActions = (...args) => menus.push(args);
+  await fixture.view.onOpen();
+  assert.equal(button(fixture.view, '导出筛选结果（2）'), undefined);
+  search(fixture.view, '乙');
+  button(fixture.view, '导出筛选结果（1）').dispatchEvent(new Event('click'));
+  button(fixture.view, '导出全部').dispatchEvent(new Event('click'));
+  const actions = allNodes(fixture.view.contentEl).filter(el => el.className === 'inkstone-excerpt-actions');
+  for (const action of actions) action.dispatchEvent(new Event('click'));
+  assert.equal(exports[0][0], fixture.context);
+  assert.deepEqual(Array.from(exports[0][1]), [fixture.context.records[1]]);
+  assert.equal(exports[1][0], fixture.context);
+  assert.equal(exports[1][1], undefined);
+  assert.equal(menus.length, 2);
+  for (const [,context,records] of menus) {
+    assert.equal(context, fixture.context);
+    assert.deepEqual(Array.from(records), [fixture.context.records[1]]);
+  }
+  assert.equal(menus[1][3], true);
+  search(fixture.view, 'missing');
+  assert.equal(button(fixture.view, '导出筛选结果（0）').disabled, true);
+  assert.equal(button(fixture.view, '导出全部').disabled, false);
+});
+
+test('long notes group by nested headings, retain duplicate sections and reopen matches during search', async () => {
+  const fixture = setup();
+  const metadata = fixture.plugin.app.metadataCache = new Events();
+  let reads = 0;
+  fixture.plugin.headingsFor = () => {
+    reads++;
+    return [['第一章',1,15], ['结论',2,35], ['结论',2,75]].map(([heading,level,offset]) => ({heading,level,position:{start:{offset}}}));
+  };
+  const records = Array.from({length:12}, (_,i) => record(i*10,'underline',null,'摘录' + i));
+  await fixture.view.onOpen();
+  assert.equal(reads, 0);
+  fixture.setContext({...fixture.context, records, snapshot:'long'});
+  fixture.view.render();
+  const groups = () => allNodes(fixture.view.contentEl).filter(node => node.tagName === 'details');
+  assert.deepEqual(groups().map(node => node.children[0].textContent), ['正文开头','第一章','第一章 › 结论','第一章 › 结论']);
+  assert.deepEqual(groups().map(node => node.children[0].children[0].textContent), ['2','2','4','4']);
+  const first = groups()[0];
+  first.open = false;
+  first.dispatchEvent(new Event('toggle'));
+  search(fixture.view,'摘录');
+  assert.ok(groups().every(group => group.open));
+  search(fixture.view,'');
+  assert.equal(groups()[0].open, false);
+  assert.equal(reads, 1);
+  metadata.emit('changed',{path:fixture.context.filePath});
+  assert.equal(reads, 2);
+  await fixture.view.onClose();
+  assert.equal(metadata.handlers.size, 0);
+});
+
+test('native highlights have their own filter, source and copy actions but no mutation controls', async () => {
+  const fixture = setup();
+  const native = {...record(90,'highlight','yellow','原生内容'), native:true};
+  fixture.setContext({...fixture.context, records:[...fixture.context.records, native]});
+  await fixture.view.onOpen();
+  const filter = fixture.view.controls.filter;
+  filter.value = 'native';
+  filter.dispatchEvent(new Event('change'));
+  assert.equal(cards(fixture.view).length, 1);
+  assert.match(text(cards(fixture.view)[0]), /原生高亮（只读）/);
+  assert.ok(button(fixture.view,'定位原文'));
+  assert.equal(button(fixture.view,'编辑'), undefined);
+  assert.equal(button(fixture.view,'删除'), undefined);
+  filter.value = 'yellow';
+  filter.dispatchEvent(new Event('change'));
+  assert.equal(cards(fixture.view).length, 1);
+  assert.doesNotMatch(text(cards(fixture.view)[0]), /原生内容/);
+});
+
+test('the latest exported note offers its source only on the correct empty note', async () => {
+  const fixture = setup();
+  fixture.plugin.lastExport = {path:'摘录.md',sourcePath:fixture.context.filePath,count:9};
+  let returned = 0;
+  fixture.plugin.returnToSource = () => returned++;
+  fixture.setContext({...fixture.context,filePath:'摘录.md',records:[]});
+  await fixture.view.onOpen();
+  assert.match(text(fixture.view.contentEl), /已导出 9 条标注/);
+  button(fixture.view,'返回原笔记').dispatchEvent(new Event('click'));
+  assert.equal(returned, 1);
+  fixture.setContext({...fixture.context,filePath:'其他.md'});
+  fixture.view.render();
+  assert.equal(button(fixture.view,'返回原笔记'),undefined);
+});
+
+test('copy actions distinguish plain text, Markdown and the checked source link', async () => {
+  const items = new Map(), copied = [], notices = [];
+  class Menu {
+    addItem(setup) {
+      const item = {setTitle(title) { this.title = title; return this; }, setIcon() { return this; }, onClick(action) { items.set(this.title, action); }};
+      setup(item);
+    }
+    showAtPosition() {}
+  }
+  const module = {exports:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/views.cjs'),'utf8'), {
+    module,require:()=>({ Menu, Notice:class {constructor(value) {notices.push(value);}} }),
+  });
+  const {plugin,context} = setup();
+  plugin.t = (key, params) => key.replace('{count}',params?.count);
+  plugin.copyExcerpts = (source,records,plain) => copied.push([source,records,plain]);
+  plugin.assertCurrent = source => assert.equal(source,context);
+  plugin.sourceLinkFor = () => '[[阅读/笔记#章节]]';
+  module.exports.registerExcerptActions(plugin);
+  const anchor = {ownerDocument:{defaultView:{navigator:{clipboard:{writeText:value=>copied.push(value)}}}},getBoundingClientRect:()=>({left:1,bottom:2})};
+  const records = context.records.slice(0,1);
+  plugin.showExcerptActions(anchor,context,records,true);
+  await items.get('复制 Markdown（1）')();
+  await items.get('复制纯文本（1）')();
+  await items.get('复制原文链接')();
+  assert.deepEqual(copied,[[context,records,false],[context,records,true],'[[阅读/笔记#章节]]']);
+  plugin.assertCurrent = () => {throw new Error('stale');};
+  await items.get('复制原文链接')();
+  assert.equal(copied.length,3);
+  assert.equal(notices.at(-1),'stale');
+});

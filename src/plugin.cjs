@@ -3,7 +3,17 @@
 const { Plugin, Modal, Setting, Notice, Menu, MarkdownView, PluginSettingTab, FuzzySuggestModal, Scope, setIcon } = require('obsidian');
 const { buildAnnotationPlan, buildEditAnnotationPlan, buildRemoveAnnotationPlan, parseAnnotations, projectReadingParagraph, validateSelection, applyChanges } = annotationCore;
 const PALETTE = [['yellow', '黄色'], ['green', '绿色'], ['blue', '蓝色'], ['rose', '粉色']];
+const PRESETS = {
+  standard: ['标准阅读', '40em', '1.75'],
+  prose: ['舒适长文', '36em', '1.9'],
+  compact: ['紧凑文档', '48em', '1.6'],
+  paper: ['墨水屏阅读', '', '1.85'],
+};
 const READING_PROPERTIES = ['--inkstone-line-height', '--inkstone-line-width'];
+
+const openRepository = () => {
+  window.open('https://github.com/bufan1024/obsidian-inkstone', '_blank', 'noopener,noreferrer');
+};
 
 class AnnotationModal extends Modal {
   constructor(plugin, capture, requestedKind) {
@@ -102,7 +112,7 @@ class ThoughtDraftModal extends Modal {
       input.value = draft.note;
       input.addEventListener('input', () => { draft.note = input.value; });
       new Setting(this.contentEl).addButton(button => button.setButtonText(plugin.t('复制草稿')).onClick(async () => {
-        try { await this.contentEl.ownerDocument.defaultView.navigator.clipboard.writeText(input.value); new Notice(plugin.t('已复制想法草稿。')); }
+        try { await this.contentEl.ownerDocument.defaultView.navigator.clipboard.writeText(input.value); draft.copied = true; new Notice(plugin.t('已复制想法草稿。')); }
         catch { new Notice(plugin.t('复制失败，请选中文字手动复制。')); }
       })).addButton(button => button.setButtonText(plugin.t('丢弃草稿')).onClick(() => { plugin.sessionDrafts.delete(filePath); this.contentEl.empty(); this.onOpen(); }));
     }
@@ -141,40 +151,124 @@ class AnnotationSettings extends PluginSettingTab {
         await plugin.saveData(plugin.settings);
         plugin.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE).forEach(leaf => leaf.view.render?.());
       }));
+    const hint = t('每条使用 {location}、{quote}、{thought}，可加 {index} 和 {label}。留空恢复默认。');
+    const template = new Setting(this.containerEl).setName(t('摘录模板')).setDesc(hint);
+    template.addTextArea(input => {
+      input.setValue(plugin.settings.excerptTemplate || '').setPlaceholder('## {index} · {label}\n\n{location}\n\n{quote}\n\n{thought}');
+      input.inputEl.rows = 5;
+      const describe = value => template.setDesc(!value.trim() || annotationExcerpts.validTemplate(value)
+        ? hint : t('缺少 {location}、{quote} 或 {thought}。补齐前按默认格式导出。'));
+      describe(plugin.settings.excerptTemplate || '');
+      input.onChange(async value => {
+        describe(value);
+        plugin.settings.excerptTemplate = value;
+        await plugin.saveData(plugin.settings);
+      });
+    });
+    new Setting(this.containerEl).setName(t('显示原生高亮')).setDesc(t('在侧栏和摘录中只读显示单行 ==高亮==。'))
+      .addToggle(toggle => toggle.setValue(plugin.settings.nativeHighlights).onChange(async value => {
+        plugin.settings.nativeHighlights = value;
+        plugin.recordCache.clear();
+        for (const {view} of plugin.app.workspace.getLeavesOfType('markdown')) {
+          if (view.getMode?.() === 'preview') view.previewMode?.rerender(true);
+        }
+        plugin.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE).forEach(leaf => leaf.view.render?.());
+        await plugin.saveData(plugin.settings);
+      }));
     new Setting(this.containerEl).setName(t('阅读排版')).setHeading();
     this.containerEl.createEl('p', { cls: 'inkstone-dialog-description', text: t('字号与字体使用「设置 → 外观」中的原生控制。下列预设用于 Inkstone 主题。') });
+    new Setting(this.containerEl).setName(t('快速应用排版')).setDesc(t('应用后仍可微调。墨水屏预设会开启灰阶，其余预设保留当前显示方式。'))
+      .addDropdown(input => input.addOptions({
+        '': t('选择阅读场景'),
+        ...Object.fromEntries(Object.entries(PRESETS).map(([id, [name]]) => [id, t(name)])),
+      }).setValue('').onChange(async id => { if (id) { await plugin.applyReadingPreset(id); this.display(); } }));
+    new Setting(this.containerEl).setName(t('记住阅读进度')).setDesc(t('在插件设置中保存最近 60 篇的路径与阅读位置。关闭后暂停记录。'))
+      .addToggle(toggle => toggle.setValue(plugin.settings.rememberProgress).onChange(value => plugin.reading.setEnabled(value)));
+    new Setting(this.containerEl).setName(t('清空阅读进度')).setDesc(t('仅移除历史位置。笔记和标注保持原样。'))
+      .addButton(button => {
+        let confirm = false;
+        button.setButtonText(t('清空记录')).onClick(async () => {
+          if (!confirm) { confirm = true; button.setButtonText(t('确认清空')); return; }
+          await plugin.reading.clearHistory();
+          this.display();
+        });
+      });
     new Setting(this.containerEl).setName(t('阅读行高')).addDropdown(dropdown => dropdown
-      .addOptions({ '': t('跟随主题 / CSS'), '1.5': t('紧凑 · 1.5'), '1.75': t('舒适 · 1.75'), '2': t('宽松 · 2.0') })
+      .addOptions({ '': t('跟随主题 / CSS'), '1.5': t('紧凑 · 1.5'), '1.6': '1.6', '1.75': t('舒适 · 1.75'), '1.85': '1.85', '1.9': '1.9', '2': t('宽松 · 2.0') })
       .setValue(plugin.settings.readingLineHeight || '').onChange(value => plugin.setReadingPreference('readingLineHeight', value)));
     new Setting(this.containerEl).setName(t('阅读行宽')).addDropdown(dropdown => dropdown
-      .addOptions({ '': t('跟随主题 / CSS'), '32em': t('窄 · 32em'), '40em': t('标准 · 40em'), '48em': t('宽 · 48em') })
+      .addOptions({ '': t('跟随主题 / CSS'), '32em': t('窄 · 32em'), '36em': '36em', '40em': t('标准 · 40em'), '48em': t('宽 · 48em') })
       .setValue(plugin.settings.readingLineWidth || '').onChange(value => plugin.setReadingPreference('readingLineWidth', value)));
     new Setting(this.containerEl).setName(t('恢复阅读预设')).setDesc(t('恢复主题或 CSS 设置，保留原生字号与字体。'))
       .addButton(button => button.setButtonText(t('恢复默认')).onClick(async () => {
         plugin.settings.readingLineHeight = ''; plugin.settings.readingLineWidth = '';
         plugin.applyReadingPreferences(); await plugin.saveData(plugin.settings); this.display();
       }));
+    new Setting(this.containerEl).setName(t('支持墨读'))
+      .setDesc(t('如果喜欢墨读，欢迎到 GitHub 给项目点个 Star。'))
+      .addButton(button => button.setButtonText(t('打开 GitHub 仓库')).onClick(openRepository));
   }
 }
 
 module.exports = class InkstoneAnnotations extends Plugin {
-  async onload() {
-    const t = (source, params) => this.t(source, params);
-    const saved = await this.loadData() || {};
+  async loadSettings() {
+    const data = await this.loadData();
+    const saved = data ?? {};
     this.settings = {
+      // Older installs have no welcome flag. Any existing settings count as seen.
+      welcomeSeen: saved.welcomeSeen ?? (data != null),
+      excerptTemplate: typeof saved.excerptTemplate === 'string' ? saved.excerptTemplate : '',
+      nativeHighlights: saved.nativeHighlights === true,
+      rememberProgress: saved.rememberProgress === true,
+      readingHistory: Array.isArray(saved.readingHistory) ? saved.readingHistory : [],
       monochrome: Boolean(saved.monochrome), toolbar: saved.toolbar !== false,
       lastKind: saved.lastKind === 'underline' ? 'underline' : 'highlight',
       lastColor: PALETTE.some(([color]) => color === saved.lastColor) ? saved.lastColor : 'yellow',
-      readingLineHeight: ['1.5', '1.75', '2'].includes(saved.readingLineHeight) ? saved.readingLineHeight : '',
+      readingLineHeight: ['1.5', '1.6', '1.75', '1.85', '1.9', '2'].includes(saved.readingLineHeight) ? saved.readingLineHeight : '',
       language: saved.language === 'en' ? 'en' : 'zh',
       colorLabels: Object.fromEntries(PALETTE.map(([color]) => [color, this.cleanColorLabel(saved.colorLabels?.[color])])),
-      readingLineWidth: ['32em', '40em', '48em'].includes(saved.readingLineWidth) ? saved.readingLineWidth : ''
+      readingLineWidth: ['32em', '36em', '40em', '48em'].includes(saved.readingLineWidth) ? saved.readingLineWidth : ''
     };
+  }
+  async onUserEnable() {
+    if (!this.active || this.settings.welcomeSeen) return;
+    this.settings.welcomeSeen = true;
+    // Do not repeat a prompt on a read-only vault, or after an unload.
+    try { await this.saveData(this.settings); } catch { return; }
+    if (!this.active) return;
+    const modal = new Modal(this.app);
+    modal.onOpen = () => {
+      this.modals.add(modal);
+      modal.titleEl.setText(this.t('欢迎使用墨读'));
+      modal.contentEl.createEl('p', {text: this.t('选中文字就能划线、写想法。如果喜欢墨读，欢迎到 GitHub 给项目点个 Star。')});
+      const actions = modal.contentEl.createDiv({cls: 'inkstone-welcome-actions'});
+      const start = actions.createEl('button', {text: this.t('开始阅读'), cls: 'mod-cta', attr: {type: 'button'}});
+      start.addEventListener('click', () => modal.close());
+      const support = actions.createEl('button', {text: this.t('☆ 支持墨读'), attr: {type: 'button'}});
+      support.addEventListener('click', () => {
+        modal.close();
+        openRepository();
+      });
+    };
+    modal.onClose = () => { this.modals.delete(modal); modal.contentEl.empty(); };
+    modal.open();
+  }
+  async onload() {
+    const t = (source, params) => this.t(source, params);
+    await this.loadSettings();
     this.active = true;
     this.modals = new Set(); this.documents = new Set(); this.sections = new WeakMap();
     this.readingTargets = new WeakMap(); this.readingRefreshes = new WeakMap(); this.recordCache = new Map();
     this.toolbars = new Map(); this.toolbarStates = new WeakMap(); this.toolbarTimers = new Map(); this.readingOriginals = new Map();
     this.lastAction = null; this.lastMarkdownView = null; this.sessionDrafts = new Map();
+    annotationFocus.registerFocus(this);
+    this.reading = annotationReading.registerReading(this);
+    annotationChapters.registerChapters(this);
+    annotationViews.registerExcerptActions(this);
+    annotationLinked.registerLinked(this);
+    annotationReview.registerReview(this);
+    annotationLibrary.registerLibrary(this);
+    annotationBookIndex.registerBookIndex(this, annotationLibrary);
     this.registerView(annotationViews.VIEW_TYPE, leaf => new (annotationViews.createSidebarClass(this))(leaf));
     this.registerEditorExtension(annotationEditor.createEditorExtension(this));
     this.registerMarkdownPostProcessor((element, context) => this.processReadingSection(element, context));
@@ -270,10 +364,11 @@ module.exports = class InkstoneAnnotations extends Plugin {
   currentDocument() { try { return this.currentView().containerEl.ownerDocument; } catch { return document; } }
   recordsFor(snapshot, filePath) {
     const cached = this.recordCache.get(filePath);
-    if (cached?.snapshot === snapshot) return cached.records;
-    const records = parseAnnotations(snapshot);
+    const native = Boolean(this.settings?.nativeHighlights);
+    if (cached?.snapshot === snapshot && cached.native === native) return cached.records;
+    const records = parseAnnotations(snapshot, {native});
     if (this.recordCache.size >= 8 && !this.recordCache.has(filePath)) this.recordCache.delete(this.recordCache.keys().next().value);
-    this.recordCache.set(filePath, { snapshot, records });
+    this.recordCache.set(filePath, { snapshot, records, native });
     return records;
   }
   getAnnotationContext() {
@@ -296,7 +391,19 @@ module.exports = class InkstoneAnnotations extends Plugin {
     const lines = info.text.split('\n');
     const start = lines.slice(0, info.lineStart).reduce((total, line) => total + line.length + 1, 0);
     const end = lines.slice(0, info.lineEnd + 1).reduce((total, line) => total + line.length + 1, 0);
-    const records = this.recordsFor(info.text, context.sourcePath).filter(record => record.from >= start && record.to <= end);
+    const sectionRecords = this.recordsFor(info.text, context.sourcePath).filter(record => record.from >= start && record.to <= end);
+    if (this.settings.nativeHighlights) {
+      const native = sectionRecords.filter(record => record.native);
+      const marks = [...element.querySelectorAll('mark:not(.inkstone-highlight)')];
+      if (marks.length === native.length) marks.forEach((node, index) => {
+        const record = native[index];
+        if (node.textContent !== record.text) return;
+        this.readingTargets.set(node, { filePath:context.sourcePath, snapshot:info.text, from:record.from, text:record.text });
+        node.dataset.inkstoneNative = String(record.from);
+        node.setAttribute('tabindex', '-1');
+      });
+    }
+    const records = sectionRecords.filter(record => !record.native);
     const nodes = [...element.querySelectorAll('mark.inkstone-highlight, u.inkstone-underline')];
     if (nodes.length !== records.length) return;
     nodes.forEach((node, index) => {
@@ -312,7 +419,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
   refreshReadingTargets(view, snapshot) {
     if (view.getMode() !== 'preview' || view.getViewData() !== snapshot) return;
     const refreshed = new Set();
-    for (const node of view.contentEl.querySelectorAll('mark.inkstone-highlight, u.inkstone-underline')) {
+    for (const node of view.contentEl.querySelectorAll('mark, u.inkstone-underline')) {
       let element = node;
       while (element && element !== view.contentEl && !this.sections.has(element)) element = element.parentElement;
       const section = this.sections.get(element);
@@ -358,7 +465,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       const selected = doc.getSelection();
       if (!selected || selected.isCollapsed || !view.contentEl.contains(selected.anchorNode) || !view.contentEl.contains(selected.focusNode)) return;
       let capture;
-      try { capture = this.captureReading(view); } catch (error) { new Notice(this.t(error.message)); return; }
+      try { capture = this.captureReading(view); } catch (error) { this.selectionError(error); return; }
       event.preventDefault(); event.stopPropagation(); this.hideToolbars();
       const menu = new Menu();
       menu.addItem(item => item.setTitle(this.t('墨读：标注与想法…')).setIcon('highlighter').onClick(() => this.openAnnotation(capture)));
@@ -381,8 +488,11 @@ module.exports = class InkstoneAnnotations extends Plugin {
         catch (error) { new Notice(this.t(error.message)); }
         return;
       }
-      if (event.key === 'Escape') this.dismissToolbar(doc, true);
-      else this.scheduleToolbar(doc);
+      if (event.key === 'Escape') {
+        if (event.isComposing || event.defaultPrevented) return;
+        if (this.toolbars.has(doc)) event.preventDefault?.();
+        this.dismissToolbar(doc, true);
+      } else this.scheduleToolbar(doc);
     });
     for (const name of ['selectionchange', 'pointerup', 'keyup', 'touchend']) this.registerDomEvent(doc, name, () => this.scheduleToolbar(doc));
     this.registerDomEvent(doc, 'scroll', event => {
@@ -404,6 +514,15 @@ module.exports = class InkstoneAnnotations extends Plugin {
       if (this.settings.readingLineWidth) doc.body.style.setProperty('--inkstone-line-width', this.settings.readingLineWidth);
     }
   }
+  async applyReadingPreset(key) {
+    if (!Object.hasOwn(PRESETS, key)) return;
+    const [, width, height] = PRESETS[key];
+    this.settings.readingLineWidth = width;
+    this.settings.readingLineHeight = height;
+    this.applyReadingPreferences();
+    if (key === 'paper') await this.setMonochrome(true);
+    else await this.saveData(this.settings);
+  }
   async setReadingPreference(key, value) { this.settings[key] = value; this.applyReadingPreferences(); await this.saveData(this.settings); }
   async setMonochrome(value) {
     this.settings.monochrome = value;
@@ -419,11 +538,15 @@ module.exports = class InkstoneAnnotations extends Plugin {
   hideToolbars() {
     for (const [doc, toolbar] of this.toolbars) {
       const draft = this.active && toolbar.inkstoneGetDraft?.();
-      const filePath = this.toolbarStates?.get(doc)?.capture.filePath;
+      const capture = this.toolbarStates?.get(doc)?.capture;
+      const filePath = capture?.filePath;
       if (draft && filePath) {
         this.sessionDrafts ||= new Map();
         this.sessionDrafts.delete(filePath);
-        this.sessionDrafts.set(filePath, { note: draft.note, quote: draft.quote, kind: draft.kind, color: draft.color });
+        const archived = { note: draft.note, quote: draft.quote, kind: draft.kind, color: draft.color };
+        this.sessionDrafts.set(filePath, archived);
+        this.draftsByCapture ||= new WeakMap();
+        this.draftsByCapture.set(capture, archived);
         while (this.sessionDrafts.size > 10) this.sessionDrafts.delete(this.sessionDrafts.keys().next().value);
       }
       toolbar.inkstoneDispose?.(); toolbar.remove();
@@ -436,26 +559,46 @@ module.exports = class InkstoneAnnotations extends Plugin {
     if (!capture) return false;
     try { this.assertCurrent(capture); return true; } catch { return false; }
   }
+  forgetDraft(capture, savedNote, previous) {
+    const draft = this.sessionDrafts?.get(capture?.filePath);
+    if (!draft) return;
+    // A transaction can synchronously dismiss its own composer. Discard
+    // that temporary archive only after success, preserving an earlier draft.
+    if (this.draftsByCapture?.get(capture) === draft) {
+      this.sessionDrafts.delete(capture.filePath);
+      if (previous && draft !== previous) this.sessionDrafts.set(capture.filePath, previous);
+    }
+    const remaining = this.sessionDrafts.get(capture.filePath);
+    if (!savedNote || !remaining?.copied) return;
+    const quote = capture.annotation?.text ?? capture.snapshot.slice(capture.from, capture.to);
+    if (remaining.quote === quote && remaining.note.trim() === savedNote.trim()) {
+      this.sessionDrafts.delete(capture.filePath);
+    }
+  }
   dismissToolbar(doc, discardDraft = false) {
     if (discardDraft && this.toolbars.get(doc)?.inkstoneDiscardDraft) {
       this.toolbars.get(doc).inkstoneDiscardDraft();
-      const filePath = this.toolbarStates.get(doc)?.capture.filePath;
-      if (filePath) this.sessionDrafts?.delete(filePath);
+      this.forgetDraft(this.toolbarStates.get(doc)?.capture);
     }
     const state = this.toolbarStates.get(doc);
     if (state) state.dismissed = true;
     this.hideToolbars();
   }
   positionToolbar(toolbar, capture, rect) {
-    const viewport = toolbar.ownerDocument.defaultView;
+    const win = toolbar.ownerDocument.defaultView;
+    const viewport = win.visualViewport;
+    const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
+    const width = viewport?.width || win.innerWidth, height = viewport?.height || win.innerHeight;
+    toolbar.style.maxHeight = Math.max(0, height - 16) + 'px';
+    toolbar.style.maxWidth = Math.max(0, width - 16) + 'px';
     const viewRect = capture.view.contentEl.getBoundingClientRect();
     const bounds = toolbar.getBoundingClientRect();
     const center = rect?.width ? rect.left + rect.width / 2 : viewRect.left + viewRect.width / 2;
     const above = rect?.height ? rect.top - bounds.height - 10 : viewRect.top + 8;
     const below = rect?.height ? rect.bottom + 10 : above;
-    const y = above >= 8 ? above : below;
-    toolbar.style.left = `${Math.max(8, Math.min(center - bounds.width / 2, viewport.innerWidth - bounds.width - 8))}px`;
-    toolbar.style.top = `${Math.max(8, Math.min(y, viewport.innerHeight - bounds.height - 8))}px`;
+    const top = above >= y + 8 ? above : below;
+    toolbar.style.left = Math.max(x + 8, Math.min(center - bounds.width / 2, x + width - bounds.width - 8)) + 'px';
+    toolbar.style.top = Math.max(y + 8, Math.min(top, y + height - bounds.height - 8)) + 'px';
   }
   async copySelection(capture, text, doc) {
     this.assertCurrent(capture);
@@ -542,12 +685,19 @@ module.exports = class InkstoneAnnotations extends Plugin {
     doc.body.appendChild(toolbar); this.toolbars.set(doc, toolbar);
     this.positionToolbar(toolbar, capture, rect);
   }
+  assertEditableRange(snapshot, filePath, from, to) {
+    if (this.settings?.nativeHighlights && this.recordsFor(snapshot, filePath).some(record =>
+      record.native && from < record.to && to > record.from)) {
+      throw new Error('原生高亮为只读，请在源码中修改。');
+    }
+  }
   captureEditor(editor, info) {
     const view = this.currentView();
     if (view.editor !== editor || view.file.path !== info.file?.path) throw new Error('请在当前笔记中重新选择文字。');
     if (editor.listSelections().length !== 1) throw new Error('请一次只选择一段文字。');
     const snapshot = editor.getValue();
     const from = editor.posToOffset(editor.getCursor('from')), to = editor.posToOffset(editor.getCursor('to'));
+    this.assertEditableRange(snapshot, view.file.path, from, to);
     const annotation = this.recordsFor(snapshot, view.file.path).find(record => from >= record.contentFrom && to <= record.contentTo);
     if (!annotation || from !== to) validateSelection({ document: snapshot, from, to });
     return { view, editor, filePath: view.file.path, snapshot, from, to, annotation, reading: false };
@@ -574,25 +724,51 @@ module.exports = class InkstoneAnnotations extends Plugin {
     const range = selection.getRangeAt(0), paragraph = range.startContainer.parentElement?.closest('p');
     if (!paragraph || !paragraph.contains(range.endContainer)) throw new Error('请只选择同一段中的普通文字。');
     const { snapshot, projection, lineOffset } = this.readingSection(view, paragraph);
-    const nodes = [], walker = doc.createTreeWalker(paragraph, 4);
+    const walker = doc.createTreeWalker(paragraph, 4);
     let node, text = '', position = 0, from = null, to = null;
     while ((node = walker.nextNode())) {
       if (node.parentElement?.closest('sup.footnote-ref, .footnote-ref')) continue;
-      nodes.push(node);
       if (node === range.startContainer) from = position + range.startOffset;
       if (node === range.endContainer) to = position + range.endOffset;
       text += node.nodeValue; position += node.nodeValue.length;
     }
-    if (text !== projection.text || from === null || to === null || from >= to) throw new Error('此选区含有复杂格式，请切换到编辑视图标注。');
+    if (text !== projection.text || from === null || to === null || from >= to || projection.starts.slice(from, to).includes(-1)) throw new Error('此选区含有复杂格式，请切换到编辑视图标注。');
     const sourceFrom = lineOffset + projection.starts[from], sourceTo = lineOffset + projection.ends[to - 1];
+    this.assertEditableRange(snapshot, view.file.path, sourceFrom, sourceTo);
     validateSelection({ document: snapshot, from: sourceFrom, to: sourceTo });
     const annotation = this.recordsFor(snapshot, view.file.path).find(record => sourceFrom >= record.contentFrom && sourceTo <= record.contentTo);
     return { view, editor: view.editor, filePath: view.file.path, snapshot, from: sourceFrom, to: sourceTo, annotation, reading: true };
   }
   capture() { const view = this.currentView(); return view.getMode() === 'preview' ? this.captureReading(view) : this.captureEditor(view.editor, view); }
+  selectionError(error) {
+    const text = this.t(error.message);
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!error.message.includes('复杂格式') || view?.getMode() !== 'preview' || !view.file) return new Notice(text);
+    const doc = view.containerEl.ownerDocument;
+    const capture = {view, filePath:view.file.path, snapshot:view.getViewData()};
+    const selection = doc.getSelection()?.toString();
+    const message = doc.createDocumentFragment();
+    message.append(doc.createTextNode(text));
+    const action = (label, run) => {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.textContent = this.t(label);
+      button.addEventListener('click', async () => {
+        try { this.assertCurrent(capture); await run(); notice.hide?.(); }
+        catch (failure) { new Notice(this.t(failure.message)); }
+      });
+      message.append(button);
+    };
+    action('切换到编辑视图', () => {
+      const state = view.leaf.getViewState();
+      return view.leaf.setViewState({...state, state:{...state.state,mode:'source'}});
+    });
+    if (selection) action('复制', () => this.copySelection(capture, selection, doc));
+    const notice = new Notice(message, 8000);
+  }
   openAnnotation(capture = null, kind) {
     try { this.hideToolbars(); new AnnotationModal(this, capture || this.capture(), kind).open(); }
-    catch (error) { new Notice(this.t(error.message)); }
+    catch (error) { this.selectionError(error); }
   }
   showAnnotationMenu(from, context = this.getAnnotationContext(), anchor, focusFirst = false) {
     try {
@@ -636,7 +812,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       const rect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
       const text = capture.annotation?.text || (capture.reading ? selection.toString() : capture.snapshot.slice(capture.from, capture.to));
       this.showSelectionIdea(capture, rect, text);
-    } catch (error) { new Notice(this.t(error.message)); }
+    } catch (error) { this.selectionError(error); }
   }
   showAnnotationPopover(capture, record, rect, { anchor, focusFirst = false, startComposer = false } = {}) {
     const doc = capture.view.containerEl.ownerDocument;
@@ -655,7 +831,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
         throw error;
       }
     };
-    const close = () => { menu.inkstoneDiscardDraft?.(); this.sessionDrafts?.delete(capture.filePath); this.dismissToolbar(doc); if (anchor?.isConnected) anchor.focus({ preventScroll: true }); };
+    const close = () => { menu.inkstoneDiscardDraft?.(); this.forgetDraft(capture); this.dismissToolbar(doc); if (anchor?.isConnected) anchor.focus({ preventScroll: true }); };
     menu = annotationMenu.createAnnotationMenu({
       doc, record, startComposer, t: (source, params) => this.t(source, params), labelForRecord: item => this.annotationLabel(item),
       bindSaveHotkey: save => {
@@ -684,6 +860,20 @@ module.exports = class InkstoneAnnotations extends Plugin {
     });
     doc.body.appendChild(menu); this.toolbars.set(doc, menu);
     this.positionToolbar(menu, capture, rect);
+    const viewport = doc.defaultView?.visualViewport;
+    if (viewport) {
+      const reposition = () => {
+        if (menu.isConnected) this.positionToolbar(menu, capture, anchor?.isConnected ? anchor.getBoundingClientRect() : rect);
+      };
+      viewport.addEventListener('resize', reposition);
+      viewport.addEventListener('scroll', reposition);
+      const dispose = menu.inkstoneDispose;
+      menu.inkstoneDispose = () => {
+        viewport.removeEventListener('resize', reposition);
+        viewport.removeEventListener('scroll', reposition);
+        dispose?.();
+      };
+    }
     if (focusFirst) menu.querySelector('button')?.focus();
   }
   editAnnotation(from, context = this.getAnnotationContext()) {
@@ -705,11 +895,11 @@ module.exports = class InkstoneAnnotations extends Plugin {
   }
   async quickUnderline(capture = null) {
     try { await this.commit(capture || this.capture(), { kind: 'underline' }); }
-    catch (error) { new Notice(this.t(error.message)); }
+    catch (error) { this.selectionError(error); }
   }
   async quickHighlight(color) {
     try { await this.commit(this.capture(), { kind: 'highlight', color }); }
-    catch (error) { new Notice(this.t(error.message)); }
+    catch (error) { this.selectionError(error); }
   }
   assertCurrent(capture) {
     if (!this.active) throw new Error('标注插件已关闭。');
@@ -740,12 +930,15 @@ module.exports = class InkstoneAnnotations extends Plugin {
   }
   async commit(capture, options) {
     this.assertCurrent(capture);
+    this.assertEditableRange(capture.snapshot, capture.filePath, capture.from, capture.to);
     const plan = capture.annotation
       ? buildEditAnnotationPlan({ document: capture.snapshot, from: capture.annotation.from, ...options })
       : buildAnnotationPlan({ document: capture.snapshot, from: capture.from, to: capture.to, ...options });
+    const previous = this.sessionDrafts?.get(capture.filePath);
     await this.applyPlan(capture, plan);
-    this.toolbars.get(capture.view.containerEl.ownerDocument)?.inkstoneDiscardDraft?.();
-    this.sessionDrafts?.delete(capture.filePath);
+    const doc = capture.view.containerEl.ownerDocument;
+    if (this.toolbarStates.get(doc)?.capture === capture) this.toolbars.get(doc)?.inkstoneDiscardDraft?.();
+    this.forgetDraft(capture, options.note, previous);
     this.settings.lastKind = options.kind === 'highlight' ? 'highlight' : 'underline';
     if (options.color) this.settings.lastColor = options.color;
     this.hideToolbars(); await this.saveData(this.settings);
@@ -771,9 +964,10 @@ module.exports = class InkstoneAnnotations extends Plugin {
     try {
       if (!context) return;
       this.assertCurrent(context);
+      this.reading?.rememberReturn(context.view);
       this.app.workspace.setActiveLeaf(context.view.leaf, { focus: true });
       if (context.view.getMode() === 'preview') {
-        const node = [...context.view.contentEl.querySelectorAll(`[data-inkstone-from="${from}"]`)].find(candidate => {
+        const node = [...context.view.contentEl.querySelectorAll(`[data-inkstone-from="${from}"], [data-inkstone-native="${from}"]`)].find(candidate => {
           const rendered = this.readingTargets.get(candidate);
           return rendered?.filePath === context.filePath && rendered.snapshot === context.snapshot && rendered.from === from && candidate.textContent === rendered.text;
         });
@@ -791,6 +985,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
   }
   cleanColorLabel(value) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 40) : ''; }
   annotationLabel(record) {
+    if (record.native) return this.t('原生高亮');
     if (record.kind === 'underline') return this.t('下划线');
     return this.cleanColorLabel(this.settings.colorLabels?.[record.color]) || this.t(PALETTE.find(([color]) => color === record.color)?.[1] || '高亮');
   }
@@ -809,13 +1004,13 @@ module.exports = class InkstoneAnnotations extends Plugin {
         else {
           const scroller = view.contentEl.querySelector('.markdown-preview-view');
           const top = scroller?.getBoundingClientRect().top ?? 0;
-          const candidates = [...view.contentEl.querySelectorAll('[data-inkstone-from]')].filter(node => {
+          const candidates = [...view.contentEl.querySelectorAll(this.settings.nativeHighlights ? '[data-inkstone-from], [data-inkstone-native]' : '[data-inkstone-from]')].filter(node => {
             const mapped = this.readingTargets.get(node);
             return mapped?.filePath === context.filePath && mapped.snapshot === context.snapshot && node.getBoundingClientRect().height > 0;
           });
           const nearest = direction > 0 ? candidates.find(node => node.getBoundingClientRect().bottom >= top)
             : candidates.reverse().find(node => node.getBoundingClientRect().top <= top);
-          position = nearest ? Number(nearest.dataset.inkstoneFrom) + (direction > 0 ? -1 : 1) : (direction > 0 ? Infinity : -1);
+          position = nearest ? this.readingTargets.get(nearest).from + (direction > 0 ? -1 : 1) : (direction > 0 ? Infinity : -1);
         }
       }
       const record = direction > 0 ? records.find(item => item.from > position) : [...records].reverse().find(item => item.from < position);
@@ -838,7 +1033,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
     return [...files.values()].sort((a, b) => a.path.localeCompare(b.path));
   }
   chooseExcerptSource() { new ExcerptSourceModal(this).open(); }
-  excerptLines(file, snapshot, path, generatedAt) {
+  headingsFor(file, snapshot) {
     const cached = this.app.metadataCache?.getFileCache(file)?.headings || [];
     const candidates = [];
     const formatted = /`|\*\*|__|~~|==|\[\[|\]\]|\[\^|!\[|\[[^\]]*\]\s*\([^)]*\)|<\/?[A-Za-z][^>]*>|<!--|-->|\*[^*\r\n]+\*|_[^_\r\n]+_/;
@@ -856,10 +1051,39 @@ module.exports = class InkstoneAnnotations extends Plugin {
     }
     // Current source protection is shared across all candidates in this snapshot.
     const allowed = new Set(annotationCore.unprotectedOffsets(snapshot, candidates.map(candidate => candidate.from)));
-    const headings = candidates.filter(candidate => allowed.has(candidate.from)).map(candidate => candidate.heading);
-    return annotationExcerpts.buildExcerptLines({ sourceName: file.basename, records: this.recordsFor(snapshot, file.path), generatedAt,
-      sourceLink: this.app.fileManager.generateMarkdownLink(file, path, '', this.t('原文')), headings,
-      linkForHeading: heading => this.app.fileManager.generateMarkdownLink(file, path, '#' + heading.heading, this.t('原文')),
+    return candidates.filter(candidate => allowed.has(candidate.from)).map(candidate => candidate.heading)
+      .sort((a, b) => a.position.start.offset - b.position.start.offset);
+  }
+  headingTargets(headings) {
+    const stack = [], paths = new Map(), counts = new Map();
+    for (const heading of headings) {
+      while (stack.length && stack.at(-1).level >= heading.level) stack.pop();
+      stack.push(heading);
+      const path = stack.map(item => item.heading).join('#');
+      paths.set(heading, path);
+      for (const key of new Set([heading.heading, path])) {
+        const normalized = key.toLowerCase();
+        counts.set(normalized, (counts.get(normalized) || 0) + 1);
+      }
+    }
+    for (const [heading, path] of paths) {
+      const target = [heading.heading, path].find(item => counts.get(item.toLowerCase()) === 1);
+      paths.set(heading, target && !/[#|]/.test(heading.heading) ? '#' + target : '');
+    }
+    return paths;
+  }
+  sourceLinkFor(file, snapshot, path, record) {
+    const headings = this.headingsFor(file, snapshot);
+    const section = headings.findLast(item => item.position.start.offset <= record.from);
+    const target = this.headingTargets(headings).get(section) || '';
+    return this.app.fileManager.generateMarkdownLink(file, path, target, this.t('原文'));
+  }
+  excerptLines(file, snapshot, path, generatedAt, records = this.recordsFor(snapshot, file.path)) {
+    const headings = this.headingsFor(file, snapshot);
+    const targets = this.headingTargets(headings);
+    const link = subpath => this.app.fileManager.generateMarkdownLink(file, path, subpath, this.t('原文'));
+    return annotationExcerpts.buildExcerptLines({ template:this.settings.excerptTemplate, sourceName: file.basename, records, generatedAt,
+      sourceLink: link(''), headings, linkForHeading: heading => link(targets.get(heading)),
       labelForRecord: record => this.annotationLabel(record), t: (source, params) => this.t(source, params) });
   }
   uniqueExcerptPath(base) {
@@ -867,16 +1091,52 @@ module.exports = class InkstoneAnnotations extends Plugin {
     while (this.app.vault.getAbstractFileByPath(path)) path = `${base}-${sequence++}.md`;
     return path;
   }
-  async exportAnnotations() {
+  validateExcerptSelection(context, records) {
+    this.assertCurrent(context);
+    const current = new Set(context.records);
+    if (!records.length || records.some(item => !current.has(item))) throw new Error('标注已发生变化，请重新选择。');
+  }
+  async copyExcerpts(context, records, plainText = false) {
+    this.validateExcerptSelection(context, records);
+    const text = plainText
+      ? records.map(record => [record.text, record.note].filter(Boolean).join('\n')).join('\n\n')
+      : this.excerptLines(context.view.file, context.snapshot, '', new Date().toISOString(), records).join('\n');
+    await context.view.containerEl.ownerDocument.defaultView.navigator.clipboard.writeText(text);
+    new Notice(this.t('已复制到剪贴板。'));
+  }
+  async returnToSource() {
+    const { sourcePath, filters } = this.lastExport || {};
+    const file = sourcePath && this.app.vault.getAbstractFileByPath(sourcePath);
+    if (!file || file.extension !== 'md') throw new Error('未找到原笔记。');
+    const workspace = this.app.workspace;
+    const leaf = workspace.getLeavesOfType('markdown').find(item => item.view.file === file);
+    if (leaf) await workspace.revealLeaf(leaf);
+    else await workspace.getLeaf('tab').openFile(file);
+    if (leaf && leaf.view.file === file) workspace.setActiveLeaf(leaf, {focus:true});
+    const sidebar = workspace.getLeavesOfType(annotationViews.VIEW_TYPE)[0]?.view;
+    if (filters && sidebar && this.getAnnotationContext()?.filePath === sourcePath) {
+      sidebar.render();
+      sidebar.query = filters.query;
+      sidebar.filter = filters.filter;
+      sidebar.thoughtsOnly = filters.thoughtsOnly;
+      sidebar.render();
+      if (sidebar.listEl) sidebar.listEl.scrollTop = filters.scrollTop;
+    }
+  }
+  async exportAnnotations(context = this.getAnnotationContext(), records = context?.records) {
     try {
-      const context = this.getAnnotationContext();
       if (!context?.records.length) throw new Error('当前笔记还没有墨读标注。');
-      this.assertCurrent(context);
+      this.validateExcerptSelection(context, records);
       const file = context.view.file;
       const folder = file.parent?.path && file.parent.path !== '/' ? file.parent.path + '/' : '';
       const path = this.uniqueExcerptPath(`${folder}${file.basename}-墨读摘录`);
-      const lines = this.excerptLines(file, context.snapshot, path, new Date().toISOString());
+      const lines = this.excerptLines(file, context.snapshot, path, new Date().toISOString(), records);
+      const bar = this.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE)[0]?.view;
+      const filters = bar?.renderedFilePath === context.filePath ? {
+        query:bar.query, filter:bar.filter, thoughtsOnly:bar.thoughtsOnly, scrollTop:bar.listEl?.scrollTop || 0,
+      } : null;
       const exported = await this.app.vault.create(path, lines.join('\n'));
+      this.lastExport = { path, sourcePath:context.filePath, count:records.length, filters };
       await this.app.workspace.getLeaf('tab').openFile(exported);
     } catch (error) { new Notice(this.t(error.message)); }
   }
@@ -902,6 +1162,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       if (!scroller) return;
       const distance = Math.max(1, scroller.clientHeight - Math.min(80, scroller.clientHeight * 0.15));
       scroller.scrollTo({ top: Math.max(0, Math.min(scroller.scrollTop + direction * distance, scroller.scrollHeight - scroller.clientHeight)), left: scroller.scrollLeft, behavior: 'instant' });
+      this.reading?.recordPage(view);
     } catch (error) { new Notice(this.t(error.message)); }
   }
 };

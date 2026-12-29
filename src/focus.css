@@ -1,0 +1,30 @@
+/* Temporary focus belongs to one leaf. Never resize or collapse the user's saved layout. */
+@media screen {
+  .workspace-leaf-content.inkstone-reading-focus > .view-header,
+  .workspace-tabs:has(> .workspace-tab-container > .workspace-leaf > .inkstone-reading-focus) > .workspace-tab-header-container,
+  .workspace.inkstone-reading-workspace > :is(.workspace-ribbon, .workspace-split.mod-left-split, .workspace-split.mod-right-split) {
+    display: none;
+  }
+  .inkstone-reading-focus > .inkstone-reading-exit {
+    position: absolute;
+    inset-block-start: max(8px, env(safe-area-inset-top));
+    inset-inline-end: 12px;
+    z-index: 5;
+    padding-inline: 12px;
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    box-shadow: none;
+    -webkit-app-region: no-drag;
+  }
+}
+@media (pointer: coarse) {
+  .inkstone-reading-focus > .inkstone-reading-exit { min-height: 44px; min-width: 44px; }
+}
+@media print {
+  button.inkstone-reading-exit { display: none; }
+}
+@media screen {
+  body:has(.workspace.inkstone-reading-workspace) .status-bar { display: none; }
+}
