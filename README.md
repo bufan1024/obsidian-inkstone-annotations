@@ -1,6 +1,6 @@
-# Inkstone Annotations · 墨读标注
+# Inkstone Annotations
 
-[简体中文](README.zh-CN.md) · English
+English · [Simplified Chinese](README.zh-CN.md)
 
 Highlight a passage in Obsidian, add a thought beside it, then turn your annotations into a Markdown note. When a topic comes up in several books, search the notes together and export just the passages you want.
 
@@ -8,7 +8,7 @@ Highlight a passage in Obsidian, add a thought beside it, then turn your annotat
 
 This guide covers **Inkstone Annotations 1.4.0** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
 
-**To use English**, open **Settings → Inkstone Annotations → 界面语言 / Interface language**. Choose **English**, then disable and re-enable the plugin to refresh command names. The default is Simplified Chinese.
+The plugin starts in Simplified Chinese. **To use English**, open **Settings → Inkstone Annotations**, select **English** under **Interface language**, then disable and re-enable the plugin to refresh the command names.
 
 **New in 1.4.0** · [Mark across paragraphs](#mark-across-paragraphs) · [Review and select excerpts](#review-and-reuse-excerpts) · [Navigate chapters](#reading-and-chapters) · [Preview layouts](#toolbar-reading-settings-and-paging)
 
@@ -42,8 +42,8 @@ These simulated phone views show the English interface and sample notes. Tap an 
 
 1. Open the target vault. Go to **Settings → Community plugins** and turn off Restricted mode if needed.
 2. Choose **Browse**, search for **Inkstone Annotations**, then choose **Install → Enable**. You can also start from **Add to Obsidian** on the [plugin listing](https://community.obsidian.md/plugins/inkstone-annotations).
-3. The first time you manually enable the plugin in a vault without saved plugin settings, choose **Start reading** or close the welcome message. **☆ Support Inkstone** opens the project on GitHub, where you can give it a star if you like. The plugin settings also have a GitHub link.
-4. Select a few words in a Markdown note. Look for **Mark** (划线) and **Thought** (写想法), or search for **墨读** in the command palette.
+3. Close the welcome message if it appears. In **Settings → Inkstone Annotations**, set **Interface language** to **English**. Disable and re-enable the plugin once to refresh the commands.
+4. Select a few words in a Markdown note. Choose **Mark** or **Thought** on the toolbar, or search for **Inkstone** in the command palette.
 
 To add the companion theme, open **Settings → Appearance → Themes → Manage**, find **Inkstone**, choose **Install and use**, and set the color scheme to **Light**. Install and enable the plugin separately. You can keep another theme if you prefer.
 
@@ -121,13 +121,13 @@ Turn on **Show native highlights** to include simple single-line `==highlights==
 | Every annotation in this note | Choose **Export all** (in the top **⋯** menu when filtered), **More → Export current note excerpts** or the corresponding command. |
 | Markdown or plain text on the clipboard | Use **⋯** at the top for all matches, or **⋯** on one entry for that passage. |
 
-Exports create `Note name-墨读摘录.md` in the source folder and add a suffix such as `-2` for duplicate names. Each snapshot includes its source, generation time, excerpts, thoughts and recognized heading paths. When headings repeat, Inkstone tries a parent heading path and falls back to the note if the destination is still ambiguous. It leaves block IDs alone.
+Inkstone saves each export as a Markdown file beside the source note. If that name already exists, it adds a suffix such as `-2`. Each snapshot includes its source, generation time, excerpts, thoughts and recognized heading paths. When headings repeat, Inkstone tries a parent heading path and falls back to the note if the destination is still ambiguous. It leaves block IDs alone.
 
 If the newly exported note has no annotations, the sidebar shows the exported count. Choose **Return to source note** to restore your filters.
 
 ### Collect excerpts from notes or folders
 
-Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. You can also select several notes and folders in the file explorer, right-click and choose **Collect Inkstone excerpts**. Subfolders are included. Duplicate files count once and notes without annotations are skipped. The result is a new `墨读摘录汇总.md` file in the vault root. Later source edits leave existing snapshots unchanged.
+Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. You can also select several notes and folders in the file explorer, right-click and choose **Collect Inkstone excerpts**. Subfolders are included. Duplicate files count once and notes without annotations are skipped. Inkstone saves the collection as a new Markdown file in the vault root. Later source edits leave existing snapshots unchanged.
 
 ## Review and reuse excerpts
 
@@ -194,35 +194,35 @@ The presets are designed for the Inkstone theme. In reading or editing view, use
 
 ## Commands and undo
 
-Open the command palette with `Cmd+P` / `Ctrl+P`. Search for **墨读** in the default Chinese interface or **Inkstone** in English. The 25 commands have no dedicated default hotkeys. Assign them under **Settings → Hotkeys**.
+With the plugin set to English, open the command palette with `Cmd+P` / `Ctrl+P` and search for **Inkstone**. The 25 commands have no dedicated default hotkeys. Assign them under **Settings → Hotkeys**.
 
-| English command | Chinese command | Command ID |
-| --- | --- | --- |
-| Inkstone: Annotations and thoughts | 墨读：标注与想法 | `annotate` |
-| Inkstone: Add underline | 墨读：添加下划线 | `underline` |
-| Inkstone: Yellow highlight | 墨读：黄色高亮 | `highlight-yellow` |
-| Inkstone: Green highlight | 墨读：绿色高亮 | `highlight-green` |
-| Inkstone: Blue highlight | 墨读：蓝色高亮 | `highlight-blue` |
-| Inkstone: Pink highlight | 墨读：粉色高亮 | `highlight-rose` |
-| Inkstone: Write a thought | 墨读：写想法 | `add-note` |
-| Inkstone: Toggle color / grayscale annotations | 墨读：切换彩色／灰阶标注 | `toggle-monochrome` |
-| Inkstone: Undo last annotation | 墨读：撤销上次标注 | `undo-annotation` |
-| Inkstone: Open annotation sidebar | 墨读：打开标注侧栏 | `show-annotations` |
-| Inkstone: Export current note excerpts | 墨读：导出当前笔记摘录 | `export-annotations` |
-| Inkstone: Previous annotation | 墨读：上一条标注 | `previous-annotation` |
-| Inkstone: Next annotation | 墨读：下一条标注 | `next-annotation` |
-| Inkstone: Recover session thought drafts | 墨读：恢复会话想法草稿 | `restore-thought-draft` |
-| Inkstone: Collect note or folder excerpts | 墨读：汇总笔记或文件夹摘录 | `collect-excerpts` |
-| Inkstone: Previous screen | 墨读：上一屏 | `previous-page` |
-| Inkstone: Next screen | 墨读：下一屏 | `next-page` |
-| Inkstone: Toggle focused reading | 墨读：切换专注阅读 | `toggle-reading-focus` |
-| Inkstone: Resume this note | 墨读：从上次位置续读 | `resume-reading` |
-| Inkstone: Recent reading | 墨读：最近阅读 | `recent-reading` |
-| Inkstone: Return to previous position | 墨读：返回阅读位置 | `return-to-reading` |
-| Inkstone: Chapters and annotation counts | 墨读：章节与标注分布 | `reading-chapters` |
-| Inkstone: Review across notes | 墨读：跨笔记回顾 | `review-annotations` |
-| Inkstone: Create a comic chapter from images | 墨读：从图片文件夹生成漫画章节 | `create-comic-chapter` |
-| Inkstone: Create a reading index from a folder | 墨读：从文件夹生成阅读目录 | `create-book-index` |
+| Command | Command ID |
+| --- | --- |
+| Inkstone: Annotations and thoughts | `annotate` |
+| Inkstone: Add underline | `underline` |
+| Inkstone: Yellow highlight | `highlight-yellow` |
+| Inkstone: Green highlight | `highlight-green` |
+| Inkstone: Blue highlight | `highlight-blue` |
+| Inkstone: Pink highlight | `highlight-rose` |
+| Inkstone: Write a thought | `add-note` |
+| Inkstone: Toggle color / grayscale annotations | `toggle-monochrome` |
+| Inkstone: Undo last annotation | `undo-annotation` |
+| Inkstone: Open annotation sidebar | `show-annotations` |
+| Inkstone: Export current note excerpts | `export-annotations` |
+| Inkstone: Previous annotation | `previous-annotation` |
+| Inkstone: Next annotation | `next-annotation` |
+| Inkstone: Recover session thought drafts | `restore-thought-draft` |
+| Inkstone: Collect note or folder excerpts | `collect-excerpts` |
+| Inkstone: Previous screen | `previous-page` |
+| Inkstone: Next screen | `next-page` |
+| Inkstone: Toggle focused reading | `toggle-reading-focus` |
+| Inkstone: Resume this note | `resume-reading` |
+| Inkstone: Recent reading | `recent-reading` |
+| Inkstone: Return to previous position | `return-to-reading` |
+| Inkstone: Chapters and annotation counts | `reading-chapters` |
+| Inkstone: Review across notes | `review-annotations` |
+| Inkstone: Create a comic chapter from images | `create-comic-chapter` |
+| Inkstone: Create a reading index from a folder | `create-book-index` |
 
 Use `Cmd+Z` / `Ctrl+Z` and the usual redo shortcut in the editor. Each annotation groups the passage and footnote changes into one operation. In reading view, **Undo last annotation** remembers only the latest addition, edit or removal in this session. It works in the same note before any further edits. Exported files remain in place.
 
