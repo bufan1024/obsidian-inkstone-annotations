@@ -15,43 +15,7 @@ function validateRange(document, from, to) {
 }
 
 function isProtectedLine(document, from, context) {
-  if (context) return context.protectedLines[from] > 0;
-  const lineEnd = document.indexOf('\n', from);
-  const lines = document.slice(0, lineEnd < 0 ? document.length : lineEnd).split(/\r\n|\n|\r/);
-  let frontmatter = lines[0].replace(/^\uFEFF/, '').trim() === '---';
-  let fence = null;
-  let math = null;
-  for (let index = 0; index < lines.length; index++) {
-    const quotePrefix = lines[index].match(/^(?:[ \t]*>[ \t]?)+/)?.[0] || '';
-    const quoteDepth = (quotePrefix.match(/>/g) || []).length;
-    const line = lines[index].slice(quotePrefix.length).trim();
-    const target = index === lines.length - 1;
-    if (frontmatter) {
-      if (target) return true;
-      if (index > 0 && /^(---|\.\.\.)$/.test(line)) frontmatter = false;
-      continue;
-    }
-    if (fence) {
-      if (target) return true;
-      const close = line.match(/^(`+|~+)\s*$/);
-      if (quoteDepth === fence.depth && close && close[1][0] === fence.marker[0] && close[1].length >= fence.marker.length) fence = null;
-      continue;
-    }
-    if (math !== null) {
-      if (target) return true;
-      if (quoteDepth === math && line === '$$') math = null;
-      continue;
-    }
-    const open = line.match(/^(`{3,}|~{3,})/);
-    if (open) {
-      if (target) return true;
-      fence = { marker: open[1], depth: quoteDepth };
-    } else if (line.startsWith('$$')) {
-      if (target) return true;
-      math = line.slice(2).includes('$$') ? null : quoteDepth;
-    }
-  }
-  return false;
+  return context.protectedLines[from] > 0;
 }
 
 function buildProtectedLineIndex(document) {
@@ -63,8 +27,7 @@ function buildProtectedLineIndex(document) {
   let index = 0;
   for (const sourceLine of document.matchAll(/[^\n]*(?:\n|$)/g)) {
     let protectedLine = 0;
-    // isProtectedLine scans to the next LF, so isolated CRs (and the CR in
-    // CRLF) make its final subline determine protection for that whole range.
+    // Preserve legacy treatment of CR-separated sublines within a single LF range.
     for (const source of sourceLine[0].replace(/\n$/, '').split('\r')) {
       const quotePrefix = source.match(/^(?:[ \t]*>[ \t]?)+/)?.[0] || '';
       const quoteDepth = (quotePrefix.match(/>/g) || []).length;
@@ -559,17 +522,35 @@ function footnoteDefinitions(document, context) {
   return definitions;
 }
 
-function parseAnnotations(document) {
+function parseAnnotations(document, {native = false} = {}) {
+  return analyzeAnnotations(document, native).records;
+}
+
+function analyzeAnnotations(document, native = false) {
   if (typeof document !== 'string') throw new Error('笔记内容必须是文字。');
   const records = [];
   const context = { protectedLines: buildProtectedLineIndex(document) };
   const definitions = footnoteDefinitions(document, context);
   const stack = [];
-  const token = /<(?:\/?[A-Za-z]|!|\?)/g;
+  const token = native ? /<(?:\/?[A-Za-z]|!|\?)|==/g : /<(?:\/?[A-Za-z]|!|\?)/g;
+  const highlight = /==([^=<>\r\n`]+)==(?![=])/y;
   let match;
   while ((match = token.exec(document))) {
     const from = match.index;
     if (isEscaped(document, from) || isProtectedLine(document, from, context) || insideInlineCode(document, from, from + 1, context) || inlineSyntaxProtection(document, from, from + 1, context)) continue;
+    if (match[0] === '==') {
+      if (stack.length || document[from - 1] === '=') continue;
+      highlight.lastIndex = from;
+      const pair = highlight.exec(document);
+      if (!pair || !pair[1].trim() || isEscaped(document, highlight.lastIndex - 2)) continue;
+      const to = highlight.lastIndex;
+      const content = projectText(pair[1]);
+      if (!content || inlineSyntaxProtection(document, from, to, context)) continue;
+      records.push({native:true, from, to, referenceTo:to, contentFrom:from + 2, contentTo:to - 2,
+        text:content.text, raw:pair[0], kind:'highlight', color:null, noteId:null, note:''});
+      token.lastIndex = to;
+      continue;
+    }
     const html = htmlTokenAt(document, from);
     if (!html) continue;
     token.lastIndex = html.end;
@@ -587,7 +568,7 @@ function parseAnnotations(document) {
       } else if (!html.selfClosing && !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(html.name)) stack.push(html.name);
     }
   }
-  return records;
+  return {records, definitions};
 }
 
 function projectReadingParagraph(raw) {
@@ -595,6 +576,9 @@ function projectReadingParagraph(raw) {
   let text = '';
   const starts = [];
   const ends = [];
+  // Only project simple surrounding syntax. A sentinel makes each formatted
+  // span read-only even if its visible text repeats elsewhere in the line.
+  const formats = /(\*\*|__|\*|_|~~|==)([^*_~=<>`\[\]]+?)\1|\[\[([^\[\]|<>]+)(?:\|([^\[\]|<>]+))?\]\]|\[([^\[\]<>]+)\]\([^()\s]+\)/y;
   for (let offset = 0; offset < raw.length;) {
     if (raw[offset] === '<' && /^<(?:\/?[A-Za-z]|!|\?)/.test(raw.slice(offset))) {
       const annotation = annotationAt(raw, offset);
@@ -608,6 +592,18 @@ function projectReadingParagraph(raw) {
     }
     const reference = raw.slice(offset).match(/^\[\^[^\]\r\n]+\](?!:)/);
     if (reference) { offset += reference[0].length; continue; }
+    if ('*_~=['.includes(raw[offset]) && raw[offset - 1] !== '!' && !isEscaped(raw, offset)) {
+      formats.lastIndex = offset;
+      const match = formats.exec(raw);
+      if (match) {
+        const visible = projectText(match[2] ?? match[4] ?? match[3] ?? match[5]);
+        if (!visible) return null;
+        text += visible.text;
+        for (let i = 0; i < visible.text.length; i++) { starts.push(-1); ends.push(-1); }
+        offset = formats.lastIndex;
+        continue;
+      }
+    }
     const entity = raw[offset] === '&' ? entityAt(raw, offset) : null;
     if (entity && entity.value === undefined) return null;
     const length = entity ? entity.length : 1;
@@ -656,6 +652,10 @@ function appendFootnote(document, changes, id, note) {
   const newline = document.includes('\r\n') ? '\r\n' : '\n';
   const separator = document.endsWith(newline + newline) ? '' : document.endsWith(newline) ? newline : newline + newline;
   const append = separator + formatFootnote(id, note, newline);
+  // Only append where the parser will recognize the new definition.
+  if (buildProtectedLineIndex(document + append)[document.length + separator.length]) {
+    throw new Error('请先闭合笔记末尾的代码块或公式块，再保存想法。');
+  }
   const ending = changes.find(change => change.to === document.length);
   if (ending) ending.text += append;
   else changes.push({ from: document.length, to: document.length, text: append });
@@ -683,15 +683,16 @@ function buildAnnotationPlan(options) {
 
 function annotationForEdit(document, from) {
   validateRange(document, from, from);
-  const record = parseAnnotations(document).find(annotation => annotation.from === from);
+  const { records, definitions } = analyzeAnnotations(document);
+  const record = records.find(annotation => annotation.from === from);
   if (!record) throw new Error('标注已变化或格式不受支持，请重新打开。');
-  return record;
+  return { record, definitions };
 }
 
-function privateFootnote(document, record) {
+function privateFootnote(document, record, definitions) {
   if (!record.noteId || !/^inkstone-[A-Za-z0-9][A-Za-z0-9-]*$/.test(record.noteId)) return null;
-  const definitions = footnoteDefinitions(document).get(footnoteKey(record.noteId)) || [];
-  if (definitions.length > 1) throw new Error('备注编号有重复定义，请先在源码中处理。');
+  const entries = definitions.get(footnoteKey(record.noteId)) || [];
+  if (entries.length > 1) throw new Error('备注编号有重复定义，请先在源码中处理。');
   let references = 0;
   for (const match of document.matchAll(/\[\^([^\]\r\n]+)\]/g)) {
     if (footnoteKey(match[1]) !== footnoteKey(record.noteId) || isEscaped(document, match.index)) continue;
@@ -699,7 +700,7 @@ function privateFootnote(document, record) {
     if (document[match.index + match[0].length] === ':' && /^ {0,3}$/.test(document.slice(lineStart, match.index))) continue;
     references++;
   }
-  return references === 1 ? { definition: definitions[0] || null } : null;
+  return references === 1 ? { definition: entries[0] || null } : null;
 }
 
 function caretAfterChanges(from, replacement, changes) {
@@ -707,7 +708,7 @@ function caretAfterChanges(from, replacement, changes) {
 }
 
 function buildEditAnnotationPlan({ document, from, kind, color, note }) {
-  const record = annotationForEdit(document, from);
+  const { record, definitions } = annotationForEdit(document, from);
   const selectedKind = kind === undefined ? record.kind : kind;
   const selectedColor = color === undefined ? record.color : color;
   validateStyle(selectedKind, selectedColor === null ? 'yellow' : selectedColor);
@@ -717,7 +718,7 @@ function buildEditAnnotationPlan({ document, from, kind, color, note }) {
   let append = false;
   const changes = [];
   if (note !== undefined && (content !== record.note || !content && id)) {
-    const owned = privateFootnote(document, record);
+    const owned = privateFootnote(document, record, definitions);
     if (!content) {
       id = null;
       if (owned?.definition) changes.push({ from: owned.definition.from, to: owned.definition.to, text: '' });
@@ -741,10 +742,10 @@ function buildEditAnnotationPlan({ document, from, kind, color, note }) {
 }
 
 function buildRemoveAnnotationPlan({ document, from }) {
-  const record = annotationForEdit(document, from);
+  const { record, definitions } = annotationForEdit(document, from);
   const replacement = document.slice(record.contentFrom, record.contentTo);
   const changes = [{ from, to: record.referenceTo, text: replacement }];
-  const owned = privateFootnote(document, record);
+  const owned = privateFootnote(document, record, definitions);
   if (owned?.definition) changes.push({ from: owned.definition.from, to: owned.definition.to, text: '' });
   return { changes, caretOffset: caretAfterChanges(from, replacement, changes), noteId: null };
 }

@@ -1,0 +1,54 @@
+/* Sidebar menus, export results and chapter groups. */
+.inkstone-annotation-sidebar-header { max-height: 70%; overflow-y: auto; }
+.inkstone-annotation-sidebar-toolbar .inkstone-export-matches:not(:empty) { flex-basis: 100%; }
+.inkstone-annotation-sidebar-toolbar .inkstone-export-matches:empty { display: none; }
+.inkstone-annotation-sidebar-toolbar .inkstone-export-matches button { width: 100%; }
+.inkstone-annotation-card-index { margin-inline-start: auto; }
+.inkstone-annotation-sidebar .inkstone-excerpt-actions {
+  flex-shrink: 0; padding: 0; min-width: 30px; min-height: 30px; margin: 0;
+  color: var(--text-muted); border: 1px solid transparent; background: transparent; box-shadow: none;
+}
+.inkstone-annotation-sidebar .inkstone-excerpt-actions:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.inkstone-annotation-section { border-bottom: 1px solid var(--background-modifier-border); }
+.inkstone-annotation-section summary {
+  cursor: pointer; padding: 10px 0; overflow-wrap: anywhere; font-weight: 600;
+  color: var(--text-normal); line-height: 1.6;
+}
+.inkstone-annotation-section summary span { margin-inline-start: 8px; color: var(--text-muted); font-weight: 400; }
+.inkstone-annotation-sidebar :is(.inkstone-excerpt-actions, .inkstone-back-to-source, summary):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+@media (pointer: coarse) {
+  .inkstone-annotation-sidebar :is(button.inkstone-excerpt-actions, .inkstone-back-to-source, summary) { min-height: 44px; min-width: 44px; }
+}
+
+/* Linked note confirmation. */
+.inkstone-review-path { margin: 12px 0; font: 600 var(--font-ui-small)/1.5 var(--font-interface); overflow-wrap: anywhere; }
+.inkstone-review-preview {
+  max-height: 40dvh; overflow: auto; padding: 12px;
+  white-space: pre-wrap; overflow-wrap: anywhere; font: var(--font-ui-small)/1.65 var(--font-text);
+  background-color: var(--background-secondary);
+}
+
+/* On-demand review. */
+.modal.inkstone-review { width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.inkstone-review h2 { margin-top: 0; }
+.inkstone-review :is(button, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.inkstone-review-filters, .inkstone-review-summary, .inkstone-review-filters label {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: var(--font-ui-small);
+}
+.inkstone-review-filters input[type="search"] { flex: 1 1 230px; min-width: 0; width: 100%; }
+.inkstone-review-filters select { max-width: 100%; min-width: 0; }
+.inkstone-review-summary { margin: 12px 0; color: var(--text-muted); }
+.inkstone-review-summary span { flex: 1 1 auto; overflow-wrap: anywhere; }
+.inkstone-review-list { max-height: 54dvh; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.inkstone-review-list article { margin: 0; border-bottom: 1px solid var(--background-modifier-border); padding: 0 0 12px; }
+.inkstone-review-list article :is(blockquote, p) {
+  margin: 0; padding: 0; border: none; font-family: var(--font-text); line-height: 1.65;
+  background: transparent; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.inkstone-review-list article p { margin-top: 6px; font-size: var(--font-ui-small); color: var(--text-muted); }
+.inkstone-review-list button { color: var(--text-muted); box-shadow: none; background: transparent; }
+.inkstone-review-list button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+@media (pointer: coarse) {
+  .inkstone-review :is(button, select, input[type="search"], label) { min-height: 44px; min-width: 44px; }
+  .inkstone-review input[type="search"] { font-size: max(16px, var(--font-ui-small)); }
+}

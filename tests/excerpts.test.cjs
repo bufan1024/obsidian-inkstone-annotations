@@ -100,3 +100,12 @@ test('export parameters are substituted once even when source links contain temp
   const lines = buildExcerptLines({sourceName:'note',records:[],sourceLink:link,generatedAt:'2026-10-23',t:(source,params)=>translate('en',source,params)});
   assert.equal(lines[2], 'Source: ' + link);
 });
+
+test('custom Markdown layout preserves source and thought text without evaluating placeholders in content', () => {
+  const records = [{from:3,kind:'underline',text:'**原文**',note:'保持 {index} 不变'}];
+  const lines = render({records,template:'### {index} · {label}\n{location}\n{quote}\n{thought}'});
+  assert.deepEqual(lines.slice(5),['### 1 · 下划线','来源：[原文](source.md)','> \\*\\*原文\\*\\*','保持 {index} 不变','']);
+  for (const template of ['{label}', '{quote}', '{quote} {thought}']) {
+    assert.deepEqual(render({records,template}),render({records}));
+  }
+});

@@ -652,3 +652,45 @@ test('batch offset protection skips HTML-looking syntax in code and respects clo
   }
   assert.deepEqual(unprotectedOffsets('正文', [-1, 2, 1.5]), []);
 });
+
+test('appending thoughts refuses unclosed protected blocks but leaves ordinary highlights available', () => {
+  for (const [start, close] of [['```js\n42', '```'], ['~~~\n42','~~~'], ['$$\na+b','$$']]) {
+    const document = '正文\n\n' + start;
+    const options = {document,from:0,to:2,kind:'underline'};
+    const marked = applyChanges(document, buildAnnotationPlan(options).changes);
+    assert.throws(() => buildAnnotationPlan({...options,note:'想法'}), /闭合/);
+    assert.throws(() => buildEditAnnotationPlan({document:marked,from:0,note:'想法'}), /闭合/);
+    const fixed = document + '\n' + close;
+    assert.equal(parseAnnotations(applyChanges(fixed,buildAnnotationPlan({...options,document:fixed,note:'想法'}).changes))[0].note,'想法');
+  }
+});
+
+test('the shipped example associates three thoughts and two references to a shared thought', () => {
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname,'../examples/划线与备注示例.md'),'utf8');
+  const records = parseAnnotations(text);
+  assert.equal(records.length,7);
+  assert.equal(records.filter(r=>r.note).length,5);
+  assert.equal(records[5].note,records[6].note);
+});
+
+test('read-only native highlights are opt-in and skip protected syntax and Inkstone markup', () => {
+  const text = ['---','title: ==skip==','---','==开头==','`==代码==`','$$','==公式==','$$','[x](==目标==)',
+    '<mark class="inkstone-highlight">旧==字面==</mark>','\\==转义==','<span>==内部==</span>',
+    '==a &amp; b== and ==尾部==','~~~','==代码==','~~~'].join('\n');
+  assert.equal(parseAnnotations(text).length,1);
+  const records = parseAnnotations(text,{native:true});
+  assert.deepEqual(records.map(r=>r.text),['开头','旧==字面==','a & b','尾部']);
+  for (const r of records.filter(r=>r.native)) {
+    assert.equal(text.slice(r.from,r.to),r.raw);
+    assert.throws(()=>buildRemoveAnnotationPlan({document:text,from:r.from}));
+  }
+});
+
+test('formatting around plain text preserves source coordinates and cannot be partially overwritten', () => {
+  const raw = '在 **开头** *强调* [[书名|原书]] [资料](path.md) 之后';
+  const p = projectReadingParagraph(raw);
+  assert.equal(p.text,'在 开头 强调 原书 资料 之后');
+  assert.equal(raw.slice(p.starts.at(-2),p.ends.at(-1)), '之后');
+  assert.equal(p.starts[p.text.indexOf('原书')], -1);
+  assert.equal(p.starts[p.text.indexOf('开头')], -1);
+});

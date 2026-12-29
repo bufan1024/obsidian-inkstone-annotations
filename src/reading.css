@@ -1,0 +1,43 @@
+@media screen {
+  button.inkstone-reading-resume {
+    display: inline-block;
+    margin-inline-start: 0.65em;
+    padding: 0 .45em;
+    height: auto;
+    min-height: 26px;
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    color: var(--text-normal);
+    font: var(--font-ui-small) var(--font-interface);
+    box-shadow: none;
+  }
+}
+.inkstone-recent-reading .inkstone-recent-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
+  padding-block: 5px;
+}
+.inkstone-recent-reading .inkstone-recent-entry button {
+  min-height: 36px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  text-align: start;
+}
+.inkstone-recent-reading .inkstone-recent-entry button:last-child {
+  min-width: 36px;
+  justify-content: center;
+}
+@media (pointer: coarse) {
+  button.inkstone-reading-resume,
+  .inkstone-recent-reading .inkstone-recent-entry button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media print {
+  button.inkstone-reading-resume { display: none; }
+}

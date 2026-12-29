@@ -28,13 +28,18 @@ function sectionAt(sections, offset) {
   return low ? sections[low - 1] : null;
 }
 
-function buildExcerptLines({ sourceName, records, sourceLink, generatedAt, headings = [], linkForHeading, labelForRecord, t }) {
+function validTemplate(template) {
+  return typeof template === 'string' && ['{quote}', '{thought}', '{location}'].every(field => template.includes(field));
+}
+
+function buildExcerptLines({ template, sourceName, records, sourceLink, generatedAt, headings = [], linkForHeading, labelForRecord, t }) {
   const translate = (source, params = {}) => {
     const message = typeof t === 'function' ? t(source) : source;
     return String(message ?? source).replace(/\{(\w+)\}/g, (placeholder, key) => Object.hasOwn(params, key) ? params[key] : placeholder);
   };
   const source = translate('来源：{link}', { link: sourceLink });
   const lines = [`# ${inlineLiteral(sourceName)} · ${translate('墨读摘录')}`, '', source, translate('快照生成时间：{generatedAt}', { generatedAt }), ''];
+  const custom = validTemplate(template);
   const sections = headingSections(headings);
   const colorLabels = { yellow: '黄色', green: '绿色', blue: '蓝色', rose: '粉色' };
   for (const [index, record] of records.entries()) {
@@ -43,10 +48,17 @@ function buildExcerptLines({ sourceName, records, sourceLink, generatedAt, headi
     const section = sectionAt(sections, record.from);
     const headingLink = section && linkForHeading ? linkForHeading(section.heading) : '';
     const location = section ? translate('位置：{path}{link}', { path: section.path, link: headingLink ? `（${headingLink}）` : '' }) : source;
-    lines.push(`## ${index + 1}. ${inlineLiteral(label)}`, '', location, '', ...escapeLiteral(record.text).split(/\r\n|\r|\n/).map(line => `> ${line}`), '');
+    const quotes = escapeLiteral(record.text).split(/\r\n|\r|\n/).map(line => `> ${line}`);
+    if (custom) {
+      const fields = { index:index + 1, label:inlineLiteral(label), location, quote:quotes.join('\n'), thought:record.note || '' };
+      const block = template.replace(/\{(index|label|location|quote|thought)\}/g, (_, key) => fields[key]);
+      lines.push(...block.trim().split(/\r\n|\r|\n/), '');
+      continue;
+    }
+    lines.push(`## ${index + 1}. ${inlineLiteral(label)}`, '', location, '', ...quotes, '');
     if (record.note) lines.push(translate('备注：'), '', record.note, '');
   }
   return lines;
 }
 
-module.exports = { buildExcerptLines };
+module.exports = { buildExcerptLines, validTemplate };

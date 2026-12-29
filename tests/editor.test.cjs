@@ -170,3 +170,7 @@ test('live preview reuses sidebar snapshot records while keeping cursor updates 
   assert.equal(priorWidget.context.records, sidebar.records);
   assert.equal(priorWidget.eq(nextWidget), false);
 });
+
+test('native highlights always use the built-in editor decoration', () => {
+  assert.deepEqual(visibleAnnotations([{...first,native:true},second],[],true),[second]);
+});
