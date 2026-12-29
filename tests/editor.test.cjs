@@ -97,6 +97,22 @@ test('English Live Preview labels translate the action while keeping quote and t
   assert.equal(element.title, '保存想法');
 });
 
+test('Live Preview puts focus in the menu on mouse and keyboard activation', async () => {
+  const fixture = editorFixture();
+  const source = '<u class="inkstone-underline">重点</u> 后文';
+  const rendered = fixture.extension.create(fixture.state({ toString: () => source }, source.length));
+  const { listeners, element } = widgetDom(rendered[0].spec.widget);
+  const calls = [];
+  fixture.plugin.showAnnotationMenu = (_from, _context, anchor, focusFirst) => calls.push({anchor, focusFirst});
+  for (const [type, key] of [['click'], ['keydown', 'Enter'], ['keydown', ' ']]) {
+    listeners[type]({ type, key, preventDefault() {}, stopPropagation() {} });
+    await Promise.resolve();
+    const call = calls.shift();
+    assert.equal(call.anchor, element);
+    assert.equal(call.focusFirst, true);
+  }
+});
+
 test('English Live Preview reports a translated annotation-open failure', async () => {
   const fixture = editorFixture();
   fixture.plugin.settings = { language: 'en' };

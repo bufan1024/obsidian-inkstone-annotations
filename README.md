@@ -6,11 +6,11 @@ Highlight a passage in Obsidian, add a thought beside it, then turn your annotat
 
 **[Install the plugin](https://community.obsidian.md/plugins/inkstone-annotations)** · **[Install and update](#install-and-update)** · **[Mobile previews](#mobile-previews)** · **[All 25 commands](#commands-and-undo)** · **[☆ Star Inkstone on GitHub](https://github.com/bufan1024/obsidian-inkstone)**
 
-This guide covers **Inkstone Annotations 1.4.1** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
+This guide covers **Inkstone Annotations 1.4.2** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
 
 The plugin starts in Simplified Chinese. **To use English**, open **Settings → Inkstone Annotations**, select **English** under **Interface language**. The change takes effect immediately.
 
-**New in 1.4.1** · The sidebar, reading controls and commands now follow your language choice immediately. In English, new exports use filenames such as `Journal - Inkstone excerpts.md` and `Collected Inkstone excerpts.md`. Existing files and your custom labels stay unchanged.
+**Fixed in 1.4.2** · Click a highlight or underline in Live Preview, then press `Esc` to close the menu and return focus to the mark. Your text and annotation stay unchanged.
 
 **Reading and annotation** · [Mark across paragraphs](#mark-across-paragraphs) · [Review and select excerpts](#review-and-reuse-excerpts) · [Navigate chapters](#reading-and-chapters) · [Preview layouts](#toolbar-reading-settings-and-paging)
 
@@ -62,7 +62,7 @@ Check each community listing for the version currently available. If you install
 
 Quit Obsidian and put `main.js`, `styles.css` and `manifest.json` from the same release in `.obsidian/plugins/inkstone-annotations/` inside your vault. Substitute your configuration folder if it differs from `.obsidian`. For updates, back up the old files, replace just those three files and keep `data.json`. Reopen Obsidian and enable the plugin. If it doesn’t appear, check for an extra nested folder.
 
-[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) includes theme **1.7.0** and plugin **1.4.0**. After installing the kit, update the plugin separately to get **1.4.1**.
+[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) includes theme **1.7.0** and plugin **1.4.0**. After installing the kit, update the plugin separately to get **1.4.2**.
 
 The optional installer belongs to the [upstream theme repository](https://github.com/bufan1024/obsidian-inkstone) or its reading kit, and is not included here. Run the following only from the upstream checkout or extracted kit:
 
@@ -123,13 +123,13 @@ Turn on **Show native highlights** to include simple single-line `==highlights==
 | Every annotation in this note | Choose **Export all** (in the top **⋯** menu when filtered), **More → Export current note excerpts** or the corresponding command. |
 | Markdown or plain text on the clipboard | Use **⋯** at the top for all matches, or **⋯** on one entry for that passage. |
 
-Inkstone saves each export as a Markdown file beside the source note. If that name already exists, it adds a suffix such as `-2`. Each snapshot includes its source, generation time, excerpts, thoughts and recognized heading paths. When headings repeat, Inkstone tries a parent heading path and falls back to the note if the destination is still ambiguous. It leaves block IDs alone.
+Inkstone saves each export beside the source note, for example `Journal - Inkstone excerpts.md`. If that name already exists, it adds a suffix such as `-2`. Each snapshot includes its source, generation time, excerpts, thoughts and recognized heading paths. When headings repeat, Inkstone tries a parent heading path and falls back to the note if the destination is still ambiguous. It leaves block IDs alone.
 
 If the newly exported note has no annotations, the sidebar shows the exported count. Choose **Return to source note** to restore your filters.
 
 ### Collect excerpts from notes or folders
 
-Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. You can also select several notes and folders in the file explorer, right-click and choose **Collect Inkstone excerpts**. Subfolders are included. Duplicate files count once and notes without annotations are skipped. Inkstone saves the collection as a new Markdown file in the vault root. Later source edits leave existing snapshots unchanged.
+Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. You can also select several notes and folders in the file explorer, right-click and choose **Collect Inkstone excerpts**. Subfolders are included. Duplicate files count once and notes without annotations are skipped. Inkstone saves the collection as `Collected Inkstone excerpts.md` in the vault root, adding a number if needed. Later source edits leave existing snapshots unchanged.
 
 ## Review and reuse excerpts
 
