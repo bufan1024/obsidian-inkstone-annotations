@@ -346,12 +346,42 @@ function unprotectedOffsets(document, offsets) {
   return offsets.filter(offset => allowed.has(offset));
 }
 
+// Multi-paragraph selections must cover only standalone, one-line prose.
+// Check the full boundary lines too: a selection can start after a list marker.
+function validateParagraphs(document, from, to) {
+  const invalid = new Error('跨段划线只支持用空行分开的普通段落。');
+  const start = document.lastIndexOf('\n', from - 1) + 1;
+  const next = document.indexOf('\n', to);
+  const before = start ? document.slice(document.lastIndexOf('\n', start - 2) + 1, start - 1) : '';
+  const after = next < 0 ? '' : document.slice(next + 1).split('\n', 1)[0];
+  const boundary = line => !line.trim() || /^ {0,3}#{1,6}[ \t]/.test(line);
+  if (!boundary(before) || !boundary(after) || (document.slice(0, start).match(/%%/g) || []).length % 2) throw invalid;
+
+  const offsets = [];
+  let previousEnd;
+  const block = document.slice(start, next < 0 ? document.length : next);
+  for (const match of block.matchAll(/[^\n]+/g)) {
+    const line = match[0].replace(/\r$/, '');
+    if (/^[ \t]*$/.test(line)) continue;
+    const offset = start + match.index;
+    if (offset === previousEnd || !document.slice(Math.max(from, offset), Math.min(to, offset + line.length)).trim()) throw invalid;
+    if (/^[ \t]|^(?:[-+]|\d+[.)])(?:\s|$)|^(?:-\s*){3,}$/.test(line)) throw invalid;
+    if (/[\r<>\[\]`*\\_$~|^#]|==|%%|&\w+;|:\/\/|\bwww\.|\S@\S/i.test(line)) throw invalid;
+    offsets.push(offset);
+    previousEnd = offset + match[0].length + 1;
+  }
+  if (offsets.length < 2 || unprotectedOffsets(document, offsets).length !== offsets.length) throw invalid;
+}
+
 function validateSelection({ document, from, to }) {
   validateRange(document, from, to);
   validateEntityBoundaries(document, from, to);
   const text = document.slice(from, to);
   if (!text.trim()) throw new Error('请先选择需要标注的文字。');
-  if (/[\r\n]/.test(text)) throw new Error('请只选择同一行中的文字，分段添加标注。');
+  if (/[\r\n]/.test(text)) {
+    validateParagraphs(document, from, to);
+    return text;
+  }
   if (coversStructurePrefix(document, from)) throw new Error('请只选择正文文字，不要包含标题、列表或引用的格式标记。');
   const context = { protectedLines: buildProtectedLineIndex(document) };
   const blockErrors = {
@@ -670,6 +700,11 @@ function buildAnnotationPlan(options) {
   const selected = validateSelection({ document, from, to });
   validateStyle(kind, color);
   const content = normalizeNote(note === undefined ? '' : note);
+  if (/[\r\n]/.test(selected)) {
+    if (kind === 'note' || content) throw new Error('写想法时请只选择一段文字。');
+    const text = selected.replace(/[^\r\n]+/g, part => part.trim() ? annotationMarkup(part, kind, color) : part);
+    return { changes: [{from, to, text}], caretOffset: from + text.length, noteId: null };
+  }
   if (kind === 'note' && !content) throw new Error('请填写备注内容。');
   const id = content ? freshNoteId(document, noteId) : null;
   const projected = projectText(selected);

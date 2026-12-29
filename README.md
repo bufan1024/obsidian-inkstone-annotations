@@ -6,25 +6,27 @@ Highlight a passage in Obsidian, add a thought beside it, then turn your annotat
 
 **[Install the plugin](https://community.obsidian.md/plugins/inkstone-annotations)** · **[Install and update](#install-and-update)** · **[Mobile previews](#mobile-previews)** · **[All 25 commands](#commands-and-undo)** · **[☆ Star Inkstone on GitHub](https://github.com/bufan1024/obsidian-inkstone)**
 
-This guide covers **Inkstone Annotations 1.3.0** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.6.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
+This guide covers **Inkstone Annotations 1.4.0** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.7.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
 
 **To use English**, open **Settings → Inkstone Annotations → 界面语言 / Interface language**. Choose **English**, then disable and re-enable the plugin to refresh command names. The default is Simplified Chinese.
+
+**New in 1.4.0** · [Mark across paragraphs](#mark-across-paragraphs) · [Review and select excerpts](#review-and-reuse-excerpts) · [Navigate chapters](#reading-and-chapters) · [Preview layouts](#toolbar-reading-settings-and-paging)
 
 ## Try it on one note
 
 ### Select text and write a thought
 
-Select plain text and choose **Write a thought** (写想法). Pick a style, type your thought and select **Save thought** (保存想法). Click the footnote number in the passage to read your thought again.
+Select a sentence and choose **Thought** (写想法) on the toolbar. Pick a style, type your thought and select **Save thought** (保存想法). Click the footnote number in the passage to read your thought again.
 
 ![Select a passage, write a thought, choose a style and save](assets/annotate.gif)
 
 ### Export just the passages you need
 
-Choose **More → Open annotation sidebar**. Search for a word, select a style or check **With thoughts only**. Check the number on **Export matches** before exporting. **Export all always includes every annotation in the current note.**
+Choose **More → Open annotation sidebar**. The demo switches from **Without thoughts** to **With thoughts only**, then searches for 桨声 (the sound of oars). Check the count on **Export matches**. For every mark in the note, open **⋯** at the top of the sidebar and choose **Export all**.
 
 ![Filter the sidebar and export matching excerpts to Markdown](assets/review-export.gif)
 
-Try these steps with a copy of the [example note](examples/划线与备注示例.md).
+To try this in the [example note](examples/划线与备注示例.md), search for **具体例子** (concrete example). The phrase 桨声 is from the travel journal in the demo.
 
 ## Mobile previews
 
@@ -32,7 +34,7 @@ These simulated phone views show the default Chinese interface with sample notes
 
 | Mark | Style | Filter | Review |
 | :---: | :---: | :---: | :---: |
-| [![Colored highlights, underlines and footnote numbers in a passage](assets/mobile-highlights.png)](assets/mobile-highlights.png) | [![A text selection with the highlight colors and underline option visible](assets/mobile-toolbar.png)](assets/mobile-toolbar.png) | [![Two annotations in the sidebar filtered to show only those with thoughts](assets/mobile-sidebar.png)](assets/mobile-sidebar.png) | [![Annotations and thoughts from two travel notes ready to export together](assets/mobile-review.png)](assets/mobile-review.png) |
+| [![Colored highlights, underlines and footnote numbers in a passage](assets/mobile-highlights.png)](assets/mobile-highlights.png) | [![A text selection with the highlight colors and underline option visible](assets/mobile-toolbar.png)](assets/mobile-toolbar.png) | [![Two annotations in the sidebar filtered to show only those with thoughts](assets/mobile-sidebar.png)](assets/mobile-sidebar.png) | [![Two excerpts selected across travel journals for copying or export](assets/mobile-review.png)](assets/mobile-review.png) |
 
 ## Install and update
 
@@ -41,7 +43,7 @@ These simulated phone views show the default Chinese interface with sample notes
 1. Open the target vault. Go to **Settings → Community plugins** and turn off Restricted mode if needed.
 2. Choose **Browse**, search for **Inkstone Annotations**, then choose **Install → Enable**. You can also start from **Add to Obsidian** on the [plugin listing](https://community.obsidian.md/plugins/inkstone-annotations).
 3. The first time you manually enable the plugin in a vault without saved plugin settings, choose **Start reading** or close the welcome message. **☆ Support Inkstone** opens the project on GitHub, where you can give it a star if you like. The plugin settings also have a GitHub link.
-4. Select a few words in a Markdown note. Look for **Mark** (划线) and **Write a thought** (写想法), or search for **墨读** in the command palette.
+4. Select a few words in a Markdown note. Look for **Mark** (划线) and **Thought** (写想法), or search for **墨读** in the command palette.
 
 To add the companion theme, open **Settings → Appearance → Themes → Manage**, find **Inkstone**, choose **Install and use**, and set the color scheme to **Light**. Install and enable the plugin separately. You can keep another theme if you prefer.
 
@@ -58,7 +60,7 @@ Check each community listing for the version currently available. If you install
 
 Quit Obsidian and put `main.js`, `styles.css` and `manifest.json` from the same release in `.obsidian/plugins/inkstone-annotations/` inside your vault. Substitute your configuration folder if it differs from `.obsidian`. For updates, back up the old files, replace just those three files and keep `data.json`. Reopen Obsidian and enable the plugin. If it doesn’t appear, check for an extra nested folder.
 
-[Inkstone-Reading-Kit-1.6.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.6.0/Inkstone-Reading-Kit-1.6.0.zip) includes theme **1.6.0** and plugin **1.3.0**.
+[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) includes theme **1.7.0** and plugin **1.4.0**.
 
 The optional installer belongs to the [upstream theme repository](https://github.com/bufan1024/obsidian-inkstone) or its reading kit, and is not included here. Run the following only from the upstream checkout or extracted kit:
 
@@ -72,12 +74,20 @@ The first command previews the changes. For a first installation, omit `--update
 ## Add a highlight or thought
 
 - **Mark** reuses the latest style. The arrow next to it opens **Mark style**. Choosing an underline or a yellow, green, blue or pink highlight saves it immediately.
-- **Write a thought** opens a small editor beside the passage. A new selection starts with an underline. An existing mark keeps its style. Enter one or more lines and change styles as you like. **Save thought** or `Cmd+Enter` / `Ctrl+Enter` saves the mark and footnote together. Canceling a new thought leaves the note unchanged.
+- **Thought** on the selection toolbar opens a small editor beside the passage. A new selection starts with an underline. An existing mark keeps its style. Enter one or more lines and change styles as you like. **Save thought** or `Cmd+Enter` / `Ctrl+Enter` saves the mark and footnote together. Canceling a new thought leaves the note unchanged.
 - **Inkstone: Annotations and thoughts**, its context-menu item and the highlighter icon on the ribbon open the full panel. Choose **Save annotation** or use the same keyboard shortcut. **Inkstone: Write a thought** opens the small editor directly.
 
 A thought is a native footnote at the end of the note. Use the footnote’s return link to jump back to the passage. Close any unfinished code or math block at the end of the file before saving a new footnote.
 
-**Keep the selection within one source line.** Visual wrapping is fine. In reading view you can select plain text beside simple bold, italic or linked text, existing annotations and footnotes when the paragraph can be mapped accurately. If a complex-format warning appears, choose **Switch to editor** and reselect the words, or **Copy** the selected text. See [selection limits](#saved-format-and-selection-limits).
+### Mark across paragraphs
+
+Select from the middle of one paragraph into the next and choose **Mark**. Each paragraph gets a separate mark. You can change their colors independently or undo the whole operation in one step.
+
+![One selection leaves two yellow highlights on either side of a paragraph break](preview-paragraphs.png)
+
+- Use consecutive plain paragraphs separated by blank lines. Each paragraph must occupy a single line in the source. Text can wrap freely on screen.
+- Select one paragraph to write a thought. If the selection crosses a heading, link or existing mark, Inkstone leaves the entire passage untouched. In reading view, choose **Copy quote with source** to keep a linked quotation.
+- Within a single paragraph, you can select plain text next to simple bold, italic or linked text, annotations and footnotes. See [selection limits](#saved-format-and-selection-limits).
 
 ## Edit or remove an existing annotation
 
@@ -101,14 +111,14 @@ In Live Preview, move the cursor or selection inside a mark to see its HTML. Mov
 
 Run **Inkstone: Open annotation sidebar** or use **More → Open annotation sidebar** on the selection toolbar. The header shows the note, folder and number of matches out of the total. Notes with at least 12 marks across multiple recognized sections have collapsible heading groups. Searching expands matching sections.
 
-Search looks through quotations and thoughts, ignoring case and surrounding spaces. Combine it with the style filter and **With thoughts only** to require all selected conditions. **Clear filters** resets the list. Switching notes also clears these filters. Use **Go to source** to revisit a passage and **Edit** or **Delete** to manage Inkstone marks.
+Search looks through quotations and thoughts, ignoring case and surrounding spaces. Combine it with the style filter and **With thoughts only** to require all selected conditions. Select **Without thoughts** to revisit marks without a comment, in this note or across notes. This clears **With thoughts only**. **Clear filters** resets the list. Switching notes also clears these filters. Use **Go to source** to revisit a passage and **Edit** to change a mark. To delete it, open **⋯** on that entry.
 
 Turn on **Show native highlights** to include simple single-line `==highlights==`. You can locate, search, copy and export them. Edit their markup in source mode.
 
 | What you want | Where to find it |
 | --- | --- |
 | Only the current matches | Choose **Export matches** and check the count on the button. |
-| Every annotation in this note | Choose **Export all**, **More → Export current note excerpts** or the corresponding command. |
+| Every annotation in this note | Choose **Export all** (in the top **⋯** menu when filtered), **More → Export current note excerpts** or the corresponding command. |
 | Markdown or plain text on the clipboard | Use **⋯** at the top for all matches, or **⋯** on one entry for that passage. |
 
 Exports create `Note name-墨读摘录.md` in the source folder and add a suffix such as `-2` for duplicate names. Each snapshot includes its source, generation time, excerpts, thoughts and recognized heading paths. When headings repeat, Inkstone tries a parent heading path and falls back to the note if the destination is still ambiguous. It leaves block IDs alone.
@@ -121,11 +131,18 @@ Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. Y
 
 ## Review and reuse excerpts
 
-Run **Inkstone: Review across notes**, use **⋯** in the sidebar header or select notes and folders in the file explorer and choose **Review Inkstone annotations**. You can cancel the scan. Search paths, quotations or thoughts and combine the results with style and thought filters. Inkstone keeps no persistent vault index.
+Run **Inkstone: Review across notes** and choose a note or folder. You can also select several items in the file explorer and choose **Review Inkstone annotations**. To compare descriptions of bridges in several travel journals, search for **桥** (bridge) and check **With thoughts only**.
 
-In the example, a search for **桥** (bridge) with **With thoughts only** checked finds three passages in three travel journals. Choose **Go to source** or **Export collection**. The new file in the vault root includes all matches, even those beyond **Load more**.
+![Three journals match the search for bridges. The first result shows its surrounding text.](preview-review.png)
 
-![A search for bridges across three journals, filtered to passages with thoughts](preview-review.png)
+| Goal | How to do it |
+| --- | --- |
+| Check the wording | Choose **Show context** to see nearby text on the same source line. **Collapse** hides it, and **Go to source** closes the review and opens the note. Extra context stays out of exports. |
+| Keep just a few passages | Choose **Select**, tick the excerpts, then copy as Markdown or plain text, or choose **Export selected**. Loading more keeps your choices. Changing filters or choosing **Done** clears them. |
+| Export all matches | Leave selection mode and choose **Export collection**. The new note in your vault root includes all matches, even those beyond **Load more**. |
+| Repeat the search later | Outside selection mode, choose **Save filters**, enter a name and choose **Save collection**. Reopen it from **Review across notes** to read the latest text. |
+
+A saved collection stores only its name, source paths and filters in plugin settings. It does not store individual selections. If a source moves, select it again. Deleting a collection leaves your notes and earlier Markdown exports intact. Each export is a snapshot.
 
 **Reuse a passage.** Open **⋯** on an entry to **Copy source link** or **Create linked note**. Preview the quotation, thought and source link before creating it. To add one excerpt or all sidebar matches to an existing note, choose **Append to existing note**. Select the destination, check the path and preview, then choose **Confirm append**. Inkstone adds the text at the end. If either note changes, select it again.
 
@@ -143,8 +160,12 @@ In the example, a search for **桥** (bridge) with **With thoughts only** checke
 
 ## Reading and chapters
 
-- **Toggle focused reading** temporarily hides navigation. Other split panes remain available. Choose **Exit focus**, press `Esc` or repeat the command to return.
-- **Chapters and annotation counts** lets you search headings and jump to a section. Subsections have their own counts. After jumping to a heading or mark or resuming a note, **Return to previous position** returns once to the most recent starting point in that pane.
+![Focused reading with the paging controls and chapter picker button visible](preview-reading-focus.png)
+
+- **Navigate chapters** after following an ordered index link in reading view. The note menu or **More** in focused reading lets you move to adjacent chapters or go back to the index, even without progress tracking.
+- **Continue reading from an index** when progress tracking is on. The shortcut above an ordered book or comic chapter list shows the most recently read chapter and the percentage within that note.
+- **Toggle focused reading** temporarily hides navigation. You can also enter focus from the current note’s **⋯** menu. Tap the reading control to show or hide paging and chapter controls. Other split panes remain available. Choose **Exit focus**, press `Esc` or repeat the command to return.
+- **Chapters and annotation counts** lets you search headings and jump to a section. The list identifies your current section when possible, distinguishes duplicate headings by their parents, and lets you filter out empty sections. Subsections have their own counts. After jumping to a heading or mark or resuming a note, **Return to previous position** returns once to the most recent starting point in that pane.
 - **Remember reading progress** is off by default. Turn it on, scroll or page through a note and pause briefly. Next time, use **Recent reading** or **Resume this note**. Repeated passages, major edits or images still loading can affect positioning.
 - **Create a comic chapter from images** reads local images directly in the chosen folder in natural filename order. Choose continuous pages, a seamless strip or two-page spreads starting on the left or right. **Create a reading index from a folder** links chapter notes and can include subfolders. Check the preview before creating the new Markdown file. Original files stay intact. Comic layouts use the Inkstone light theme.
 
@@ -152,11 +173,15 @@ The plugin stores up to 60 reading positions in the vault’s plugin `data.json`
 
 ## Toolbar, reading settings, and paging
 
-The toolbar offers **Copy**, **Mark**, **Write a thought** and **More**. Scroll or press `Esc` to dismiss it. If you turn off **Quick annotation toolbar**, the context menu and command palette remain available.
+With the Inkstone light theme active, choose **Reading → More** in focused reading to try a preset. Adjust line width and height in the current pane. **Apply to vault** saves the changes. **Cancel** or `Esc` discards the preview. Scrolling during a preview leaves saved progress untouched. E-ink turns on grayscale only when you apply it.
+
+![Previewing Long-form reading at 36em with 1.9 line height before applying it to the vault](preview-layout.png)
+
+The toolbar offers **Copy**, **Mark**, **Thought** and **More**. The mark icon previews the color or grayscale line style. For complex selections in reading view, **Copy quote with source** copies the text with a link to the note. Scroll or press `Esc` to dismiss the toolbar. If you turn off **Quick annotation toolbar**, the context menu and command palette remain available.
 
 Choose Simplified Chinese or English in plugin settings. The language is independent of Obsidian’s language. Re-enable the plugin after changing it to refresh command names. Existing hotkeys stay assigned. Use **Color meanings** for labels such as “Key idea” or “Check later.” These labels appear in menus, the sidebar and exports. The stored markup and colors stay unchanged. Clear a label to restore the default.
 
-**Apply a reading preset** offers standard, long-form, compact and e-ink options. The e-ink preset enables grayscale. The others preserve the current display mode. You can adjust any preset afterward.
+In plugin settings, **Apply a reading preset** immediately applies a standard, long-form, compact or e-ink layout. The e-ink preset enables grayscale. The others preserve the current display mode. You can adjust any preset afterward.
 
 | Reading setting | Choices |
 | --- | --- |
@@ -165,7 +190,7 @@ Choose Simplified Chinese or English in plugin settings. The language is indepen
 | Reset reading presets | Restore theme or CSS line height and width while keeping your font settings. |
 | Font and size | Use **Settings → Appearance**. Remove any `--inkstone-font-size` override to restore native sizing. |
 
-The presets are designed for the Inkstone theme. In reading or editing view, use **Previous screen** or **Next screen** or the status-bar arrows ↑ / ↓ to scroll one screen with a small overlap. **Previous annotation** and **Next annotation** stop at the first and last marks.
+The presets are designed for the Inkstone theme. In reading or editing view, use **Previous screen** or **Next screen** or the desktop status-bar arrows ↑ / ↓ to scroll one screen with a small overlap. **Previous annotation** and **Next annotation** stop at the first and last marks.
 
 ## Commands and undo
 
@@ -226,9 +251,9 @@ Inkstone uses HTML for marks and native Obsidian footnotes for thoughts. You can
 
 The color classes are `inkstone-yellow`, `inkstone-green`, `inkstone-blue` and `inkstone-rose`. With the plugin disabled, the Inkstone theme still displays saved marks and native footnotes.
 
-Leave heading, list and quote prefixes outside your selection. Inkstone protects properties, code, math, HTML tags and attributes, comments, unsupported HTML content, link targets and reference identifiers. Selections spanning source lines or complete Markdown or HTML structures are rejected. After switching notes, disabling the plugin or editing the source, reselect the passage before saving.
+Leave heading, list and quote prefixes outside your selection. Inkstone protects properties, code, math, HTML tags and attributes, comments, unsupported HTML content, link targets and reference identifiers. A selection crossing headings, links, lists, existing marks or other complex structures is rejected in full. Use **Copy quote with source** to keep the passage. After switching notes, disabling the plugin or editing the source, reselect the passage before saving.
 
-The demos and screenshots use this version’s components and styles, sample notes and a simulated Obsidian host in an isolated headless browser. See the [validation record](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md) for coverage by version. Native mobile apps and physical e-ink devices still need testing.
+The demos and screenshots use sample notes and a simulated Obsidian interface in an offline browser. See the [validation record](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md) for coverage by version. Native mobile apps and physical e-ink devices still need testing.
 
 ## Development and license
 

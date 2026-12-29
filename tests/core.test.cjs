@@ -694,3 +694,34 @@ test('formatting around plain text preserves source coordinates and cannot be pa
   assert.equal(p.starts[p.text.indexOf('原书')], -1);
   assert.equal(p.starts[p.text.indexOf('开头')], -1);
 });
+
+test('one selection marks each plain paragraph independently without changing its separators', () => {
+  const document = '# 标题\r\n前文第一句\r\n \t\r\n重复😀\r\n\r\n\r\n重复😀后文\r\n\r\n尾声';
+  for (const kind of ['highlight', 'underline']) {
+    const plan = buildAnnotationPlan({document, from: document.indexOf('第一'), to: document.indexOf('后文'), kind, color:'blue'});
+    const marked = applyChanges(document, plan.changes);
+    const records = parseAnnotations(marked);
+    assert.deepEqual(records.map(r => r.text), ['第一句','重复😀','重复😀']);
+    assert.ok(records.every(r => r.kind === kind && r.color === (kind === 'highlight' ? 'blue' : null)));
+    assert.equal(marked.slice(plan.caretOffset), document.slice(document.indexOf('后文')));
+    assert.equal(marked.replace(/<[^>]+>/g,''), document);
+    assert.equal(plan.noteId, null);
+  }
+});
+
+test('cross-paragraph marking requires plain complete blocks and never takes a thought', () => {
+  for (const block of ['# 标题','- 列表','1. 章节','> 引用','    缩进代码','标题\n---','换行\n续句','**粗体**','==已有==',
+    '<u class="inkstone-underline">原文</u>', '脚注[^a]', '[[原文]]','列 | 列','---','`代码`','$x$','https://example.com']) {
+    const document = '开头\n\n' + block + '\n\n结尾';
+    assert.throws(() => planFor(document, document), /跨段/, block);
+  }
+  for (const document of ['<!--\n\n甲\n\n乙\n\n-->', '<div>\n\n甲\n\n乙\n\n</div>', '%%\n\n甲\n\n乙\n\n%%',
+    '```\n甲\n\n乙\n```', '$$\n甲\n\n乙\n$$', '---\n甲\n\n乙\n---', '标题\n甲\n\n乙','甲\n\n乙\n===',
+    '- 甲\n\n乙', '甲\n\n乙 **粗体**', '甲\n\n乙[^1]']) {
+    assert.throws(() => planFor(document, '甲\n\n乙'), /跨段/, document);
+  }
+  const text = '甲\n\n乙';
+  for (const options of [{kind:'note'}, {kind:'highlight',note:'想法'}]) {
+    assert.throws(() => planFor(text, text, options), /想法/);
+  }
+});

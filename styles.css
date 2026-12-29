@@ -73,6 +73,13 @@ body.inkstone-annotations-monochrome {
     font: var(--font-ui-small) var(--font-interface);
     box-shadow: none;
   }
+  button.inkstone-reading-resume:has(+ ol) {
+    margin: 0 0 8px;
+    max-width: 100%;
+    padding: 6px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .inkstone-recent-reading .inkstone-recent-entry {
   display: grid;
@@ -93,7 +100,16 @@ body.inkstone-annotations-monochrome {
   min-width: 36px;
   justify-content: center;
 }
+.inkstone-chapter-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
 @media (pointer: coarse) {
+  .inkstone-chapter-filter { min-height: 44px; }
   button.inkstone-reading-resume,
   .inkstone-recent-reading .inkstone-recent-entry button {
     min-height: 44px;
@@ -111,28 +127,45 @@ body.inkstone-annotations-monochrome {
   .workspace.inkstone-reading-workspace > :is(.workspace-ribbon, .workspace-split.mod-left-split, .workspace-split.mod-right-split) {
     display: none;
   }
-  .inkstone-reading-focus > .inkstone-reading-exit {
-    position: absolute;
-    inset-block-start: max(8px, env(safe-area-inset-top));
-    inset-inline-end: 12px;
-    z-index: 5;
-    padding-inline: 12px;
+  body:has(.workspace.inkstone-reading-workspace) .status-bar { display: none; }
+  /* Keep the buttons outside the scroller, so they never cover a line or a selection. */
+  .inkstone-reading-focus > .inkstone-reading-controls {
+    order: -1;
+    flex: none;
+    display: flex;
+    flex-flow: row-reverse wrap;
+    gap: 4px 12px;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+    -webkit-app-region: no-drag;
+  }
+  .inkstone-reading-controls > div:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .inkstone-reading-controls button {
+    padding-inline: 8px;
     font-size: var(--font-ui-small);
     color: var(--text-muted);
     background: var(--background-primary);
     border: 1px solid var(--background-modifier-border);
     box-shadow: none;
-    -webkit-app-region: no-drag;
+  }
+  .inkstone-reading-controls button:is(:hover, [aria-expanded=true]) { background: var(--background-modifier-hover); color: var(--text-normal); }
+  .inkstone-reading-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  .inkstone-reading-controls .inkstone-layout-preview { align-items: center; min-width: 0; }
+  .inkstone-layout-preview small { flex-basis: 100%; color: var(--text-muted); text-align: end; }
+  .inkstone-reading-focus:has(.inkstone-layout-preview) > .view-content {
+    --file-line-width: var(--inkstone-preview-width);
+    --line-height-normal: var(--inkstone-preview-height);
   }
 }
 @media (pointer: coarse) {
-  .inkstone-reading-focus > .inkstone-reading-exit { min-height: 44px; min-width: 44px; }
+  .inkstone-reading-controls :is(button, select) { min-height: 44px; min-width: 44px; }
 }
 @media print {
-  button.inkstone-reading-exit { display: none; }
-}
-@media screen {
-  body:has(.workspace.inkstone-reading-workspace) .status-bar { display: none; }
+  .inkstone-reading-controls { display: none; }
 }
 
 .inkstone-annotation-sidebar,
@@ -219,17 +252,17 @@ body.inkstone-annotations-monochrome {
 }
 .inkstone-annotation-sidebar-header,
 .inkstone-annotation-sidebar-list { min-width: 0; box-sizing: border-box; }
-.inkstone-annotation-sidebar-header { flex: 0 0 auto; padding: 16px; border-bottom: 1px solid var(--background-modifier-border); }
+.inkstone-annotation-sidebar-header { flex: 0 0 auto; padding: 12px 16px; border-bottom: 1px solid var(--background-modifier-border); }
 .inkstone-annotation-sidebar-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
 .inkstone-annotation-sidebar h2 { min-width: 0; margin: 0; font: 600 14px/1.5 var(--font-interface); color: var(--text-normal); }
 .inkstone-annotation-sidebar-count { flex: 0 0 auto; margin: 0; color: var(--text-muted); font-size: var(--inkstone-caption-font-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.inkstone-annotation-sidebar-source { min-width: 0; margin-top: 12px; }
+.inkstone-annotation-sidebar-source { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: 6px; }
 .inkstone-annotation-sidebar-source-name {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   margin: 0; color: var(--text-normal); font-size: 15px; font-weight: 550; line-height: 1.5; overflow-wrap: anywhere;
 }
-.inkstone-annotation-sidebar-source-folder { margin: 4px 0 0; overflow: hidden; color: var(--text-muted); font-size: var(--inkstone-caption-font-size); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.inkstone-annotation-sidebar-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; margin-top: 12px; }
+.inkstone-annotation-sidebar-source-folder { margin: 0; max-width: 40%; overflow: hidden; color: var(--text-muted); font-size: var(--inkstone-caption-font-size); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.inkstone-annotation-sidebar-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; margin-top: 8px; }
 .inkstone-annotation-sidebar .inkstone-annotation-sidebar-search {
   flex: 1 1 100%; width: 100%; min-width: 0; height: 30px; min-height: 30px; box-sizing: border-box;
   margin: 0; padding: 4px 8px; border: 1px solid var(--background-modifier-border); border-radius: 4px;
@@ -237,13 +270,13 @@ body.inkstone-annotations-monochrome {
 }
 .inkstone-annotation-sidebar-search::placeholder { color: var(--text-faint); }
 .inkstone-annotation-sidebar-filters { display: flex; align-items: center; justify-content: space-between; flex: 1 1 100%; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
-.inkstone-annotation-sidebar-thoughts { display: inline-flex; align-items: center; flex: 1 1 120px; gap: 6px; min-width: 0; min-height: 30px; color: var(--text-muted); cursor: pointer; }
+.inkstone-annotation-sidebar-thoughts { display: inline-flex; align-items: center; flex: 1 1 auto; gap: 6px; min-width: 0; min-height: 30px; color: var(--text-muted); cursor: pointer; }
 .inkstone-annotation-sidebar-thoughts input { flex: 0 0 auto; margin: 0; }
 .inkstone-annotation-sidebar-thoughts span { min-width: 0; overflow-wrap: anywhere; }
 .inkstone-annotation-sidebar-thoughts:has(input:disabled) { color: var(--text-faint); cursor: default; }
 .inkstone-annotation-sidebar .inkstone-annotation-sidebar-toolbar select {
-  flex: 1 1 110px; min-width: 0; max-width: 100%; height: 30px; min-height: 30px;
-  margin: 0; padding: 0 26px 0 8px; border: 1px solid var(--background-modifier-border); border-radius: 4px;
+  flex: 1 1 auto; field-sizing: content; min-width: 0; max-width: 100%; height: 30px; min-height: 30px; text-overflow: ellipsis;
+  margin: 0; padding: 0 18px 0 8px; border: 1px solid var(--background-modifier-border); border-radius: 4px;
   color: var(--text-normal); background-color: var(--background-primary); box-shadow: none; font: var(--inkstone-ui-font-size)/1.4 var(--font-interface);
 }
 .inkstone-annotation-sidebar .inkstone-annotation-sidebar-toolbar button,
@@ -272,8 +305,6 @@ body.inkstone-annotations-monochrome {
 .inkstone-annotation-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 10px; }
 .inkstone-annotation-sidebar .inkstone-annotation-card-actions button { height: 30px; transition: none; animation: none; }
 .inkstone-annotation-sidebar .inkstone-annotation-card-actions button:first-child { padding-inline: 8px; border-color: var(--background-modifier-border); color: var(--text-normal); }
-.inkstone-annotation-sidebar .inkstone-annotation-card-actions .inkstone-annotation-card-delete { margin-inline-start: auto; color: var(--text-muted); }
-.inkstone-annotation-sidebar .inkstone-annotation-card-actions .inkstone-annotation-card-delete:is(:hover, :focus-visible):not(:disabled) { color: var(--text-error); }
 .inkstone-annotation-sidebar .inkstone-annotation-card-actions button:disabled,
 .inkstone-annotation-sidebar .inkstone-annotation-card-actions button:disabled:hover { background: transparent; color: var(--text-faint); opacity: 1; cursor: default; }
 .inkstone-annotation-sidebar-empty { margin: 0; padding: 20px 0; color: var(--text-muted); font: 13px/1.75 var(--font-interface); overflow-wrap: anywhere; }
@@ -304,12 +335,14 @@ body.inkstone-annotations-monochrome {
 .inkstone-selection-toolbar .inkstone-toolbar-action:hover,
 .inkstone-selection-toolbar .inkstone-toolbar-action[aria-expanded="true"] { background: var(--background-modifier-hover); }
 .inkstone-selection-toolbar .inkstone-toolbar-action:focus-visible { outline: 2px solid var(--text-normal); outline-offset: -2px; }
-.inkstone-toolbar-icon { display: inline-flex; width: 16px; height: 16px; flex: 0 0 16px; }
+.inkstone-toolbar-icon { position: relative; display: inline-flex; width: 16px; height: 16px; flex: 0 0 16px; }
+.inkstone-toolbar-sample { position: absolute; inset: 100% 0 auto; height: 5px; border-radius: 1px; }
 .inkstone-toolbar-icon svg { width: 16px; height: 16px; stroke-width: 1.75px; }
 .inkstone-selection-toolbar .inkstone-toolbar-dropdown { padding-inline: 4px; min-width: 24px; }
-.inkstone-toolbar-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 2px; padding-top: 5px; margin-top: 4px; border-top: 1px solid var(--background-modifier-border); }
+.inkstone-toolbar-styles { display: flex; flex-wrap: wrap; gap: 2px; padding-top: 5px; margin-top: 4px; border-top: 1px solid var(--background-modifier-border); }
 .inkstone-selection-toolbar [hidden] { display: none !important; }
-.inkstone-selection-toolbar .inkstone-toolbar-style { min-width: 0; gap: 4px; padding-inline: 4px; border: 1px solid transparent; }
+.inkstone-selection-toolbar .inkstone-toolbar-style { flex: 1 1 auto; min-width: 0; max-width: 10em; gap: 4px; padding-inline: 4px; border: 1px solid transparent; }
+.inkstone-toolbar-style > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .inkstone-selection-toolbar .inkstone-toolbar-style[aria-pressed="true"] { border-color: var(--text-normal); }
 /* Color belongs to an inner swatch, beyond Obsidian's native button background. */
 .inkstone-selection-toolbar .inkstone-toolbar-dot { display: inline-block; width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%; }
@@ -329,6 +362,10 @@ body.inkstone-annotations-monochrome .inkstone-selection-toolbar .inkstone-toolb
 }
 .inkstone-reading-navigation { display: flex; gap: 4px; }
 .inkstone-reading-navigation button { min-height: 24px; min-width: 30px; padding: 0 6px; background: transparent; box-shadow: none; }
+@media (max-width: 420px) {
+  .inkstone-toolbar-actions > .inkstone-toolbar-action > .inkstone-toolbar-icon:not(:only-child) { display: none; }
+  .inkstone-toolbar-actions > button > span:not(.inkstone-toolbar-icon) { overflow: hidden; text-overflow: ellipsis; }
+}
 @media (max-width: 600px) {
   .inkstone-selection-toolbar .inkstone-toolbar-action { padding-inline: 6px; }
   .inkstone-annotation-modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
@@ -368,9 +405,8 @@ body.inkstone-annotations-monochrome .inkstone-selection-toolbar .inkstone-toolb
 
 /* Sidebar menus, export results and chapter groups. */
 .inkstone-annotation-sidebar-header { max-height: 70%; overflow-y: auto; }
-.inkstone-annotation-sidebar-toolbar .inkstone-export-matches:not(:empty) { flex-basis: 100%; }
-.inkstone-annotation-sidebar-toolbar .inkstone-export-matches:empty { display: none; }
-.inkstone-annotation-sidebar-toolbar .inkstone-export-matches button { width: 100%; }
+.inkstone-sidebar-export { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.inkstone-annotation-sidebar .inkstone-sidebar-export button:first-child { flex-shrink: 1; min-width: 0; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .inkstone-annotation-card-index { margin-inline-start: auto; }
 .inkstone-annotation-sidebar .inkstone-excerpt-actions {
   flex-shrink: 0; padding: 0; min-width: 30px; min-height: 30px; margin: 0;
@@ -403,10 +439,16 @@ body.inkstone-annotations-monochrome .inkstone-selection-toolbar .inkstone-toolb
 .inkstone-review-filters, .inkstone-review-summary, .inkstone-review-filters label {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: var(--font-ui-small);
 }
-.inkstone-review-filters input[type="search"] { flex: 1 1 230px; min-width: 0; width: 100%; }
+.inkstone-review-filters[hidden] { display: none; }
+.inkstone-review-filters input:is([type="search"], [type="text"]) { flex: 1 1 230px; min-width: 0; width: 100%; }
 .inkstone-review-filters select { max-width: 100%; min-width: 0; }
 .inkstone-review-summary { margin: 12px 0; color: var(--text-muted); }
 .inkstone-review-summary span { flex: 1 1 auto; overflow-wrap: anywhere; }
+.inkstone-review-summary button.inkstone-review-topic { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.inkstone-review-summary button[hidden] { display: none; }
+.inkstone-review-actions { display: flex; flex-wrap: wrap; margin-inline-start: auto; }
+.inkstone-review-list[data-selecting="false"] .inkstone-review-pick { display: none; }
+.inkstone-review-pick { display: inline-flex; align-items: center; justify-content: center; }
 .inkstone-review-list { max-height: 54dvh; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 .inkstone-review-list article { margin: 0; border-bottom: 1px solid var(--background-modifier-border); padding: 0 0 12px; }
 .inkstone-review-list article :is(blockquote, p) {
@@ -414,6 +456,7 @@ body.inkstone-annotations-monochrome .inkstone-selection-toolbar .inkstone-toolb
   background: transparent; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .inkstone-review-list article p { margin-top: 6px; font-size: var(--font-ui-small); color: var(--text-muted); }
+.inkstone-review-list blockquote span { color: var(--text-muted); }
 .inkstone-review-list button { color: var(--text-muted); box-shadow: none; background: transparent; }
 .inkstone-review-list button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 @media (pointer: coarse) {

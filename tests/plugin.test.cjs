@@ -755,13 +755,26 @@ test('explicit unsupported selection actions cannot switch a different note into
   f.view.leaf.getViewState=()=>({state:{mode:'preview',file:'host.md'}});
   f.view.leaf.setViewState=async value=>states.push(value.state);
   f.plugin.selectionError(new Error('此选区含有复杂格式，请切换到编辑视图标注。'));
-  assert.equal(controls.length,2);
+  assert.equal(controls.length,3);
   f.setText('已切换');
   await controls[0]();
   assert.deepEqual(states,[]);
   f.plugin.selectionError(new Error('此段含有复杂格式，请切换到编辑视图标注。'));
-  await controls[2]();
+  await controls[3]();
   assert.deepEqual(states.map(s=>s.mode),['source']);
+});
+
+test('copying a complex selection as a quote escapes each line and checks the source before copying', async () => {
+  const { plugin, view, setText } = pluginFixture('示例');
+  const copies = [];
+  const doc = { defaultView: {navigator: {clipboard: {writeText: value => copies.push(value)}}} };
+  plugin.app.fileManager = {generateMarkdownLink: file => `[[${file.path}]]`};
+  const capture = {view, filePath: 'host.md', snapshot: '示例'};
+  await plugin.copySelection(capture, '甲 *乙*\n\n丙', doc, true);
+  assert.deepEqual(copies, ['> 甲 \\*乙\\*\n> \n> 丙\n\n来源：[[host.md]]']);
+  setText('已更新');
+  await assert.rejects(plugin.copySelection(capture, '甲', doc, true), /已发生变化/);
+  assert.equal(copies.length, 1);
 });
 
 test('the thought popover stays within a keyboard-reduced, translated viewport', () => {
@@ -794,6 +807,10 @@ test('scene presets save once, preserve native font preferences and opt into mon
   assert.equal(saved[2].monochrome,true);
   assert.equal(saved[2].readingLineHeight,'1.85');
   assert.equal(saved[2].customFont,'保持原样');
+  await plugin.applyReadingPreset('prose','32em','2');
+  assert.equal(saved[3].readingLineWidth,'32em');
+  assert.equal(saved[3].readingLineHeight,'2');
+  assert.equal(saved[3].monochrome,true);
   assert.equal(view.getViewData(),'<u class="inkstone-underline">宿主原文</u>');
 });
 
@@ -882,4 +899,61 @@ test('an editor-change during another save keeps an earlier draft until that exa
   earlier.copied=true;
   await plugin.commit({...plugin.getAnnotationContext(),from:0,to:1},{kind:'underline',note:'保留的内容'});
   assert.equal(plugin.sessionDrafts.size,0);
+});
+
+test('a cross-paragraph selection is one undoable transaction in both modes', async () => {
+  const original = '同一句\n\n同一句\n\n中间段\n\n最后一段';
+  const f = pluginFixture(original), { plugin, view } = f;
+  const doc = view.containerEl.ownerDocument;
+  const blocks = [2, 4, 6].map(line => {
+    const info = { text: original, lineStart: line, lineEnd: line };
+    const p = { tagName: 'P', textContent: original.split('\n')[line], closest: s => s === 'p' ? p : null, contains: n => n === p.firstChild };
+    p.firstChild = { parentElement: p, nodeType: 3 };
+    p.childNodes = [p.firstChild];
+    const element = p.parentElement = { firstElementChild: p, childElementCount: 1, classList: { contains: n => n === 'el-p' } };
+    plugin.sections.set(element, {element, context: {sourcePath: 'host.md', getSectionInfo: () => info}});
+    return element;
+  });
+  blocks[0].nextElementSibling = blocks[1];
+  blocks[1].nextElementSibling = blocks[2];
+  const range = { startContainer: blocks[0].firstElementChild.firstChild, startOffset: 1, endContainer: blocks[2].firstElementChild.firstChild, endOffset: 2 };
+  doc.getSelection = () => ({ isCollapsed: false, getRangeAt: () => range, toString: () => '一句中间段最后' });
+  const from = original.lastIndexOf('同一句') + 1, to = original.indexOf('最后') + 2;
+  let mode, writes = 0;
+  view.getMode = () => mode;
+  view.contentEl.querySelectorAll = () => [];
+  view.leaf.getViewState = () => ({state: { mode, file: view.file.path }});
+  view.leaf.setViewState = async ({state}) => { mode = state.mode; };
+  Object.assign(view.editor, {
+    listSelections: () => [{}], getCursor: side => side === 'from' ? from : to,
+    posToOffset: i => i, offsetToPos: i => i, setCursor() {},
+    transaction({changes}) { writes++; f.setText(core.applyChanges(view.editor.getValue(), changes)); },
+    undo() { f.setText(original); },
+  });
+  plugin.saveData = async () => {};
+  for (const current of ['preview', 'source']) {
+    mode = current;
+    const capture = plugin.capture();
+    assert.equal(capture.multiParagraph, true);
+    assert.deepEqual([capture.from, capture.to], [from, to]);
+    plugin.writeThought(capture);
+    assert.match(f.notices.at(-1), /只选择一段/);
+    const before = writes;
+    await plugin.commit(capture, {kind: 'highlight', color: 'blue'});
+    assert.equal(writes, before + 1);
+    assert.equal(mode, current);
+    assert.deepEqual(core.parseAnnotations(view.getViewData()).map(r => r.text), ['一句', '中间段', '最后']);
+    await plugin.undoAnnotation();
+    assert.equal(view.getViewData(), original);
+  }
+  mode = 'preview';
+  const capture = plugin.capture();
+  blocks[0].nextElementSibling = blocks[2];
+  assert.throws(() => plugin.capture(), /跨段/);
+  blocks[0].nextElementSibling = blocks[1];
+  blocks[1].firstElementChild.textContent = '更新了';
+  assert.throws(() => plugin.capture(), /跨段/);
+  f.setText('原文已变化');
+  await assert.rejects(plugin.commit(capture, {kind:'highlight'}), /变化/);
+  assert.equal(writes, 2);
 });

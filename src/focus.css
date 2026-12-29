@@ -5,26 +5,43 @@
   .workspace.inkstone-reading-workspace > :is(.workspace-ribbon, .workspace-split.mod-left-split, .workspace-split.mod-right-split) {
     display: none;
   }
-  .inkstone-reading-focus > .inkstone-reading-exit {
-    position: absolute;
-    inset-block-start: max(8px, env(safe-area-inset-top));
-    inset-inline-end: 12px;
-    z-index: 5;
-    padding-inline: 12px;
+  body:has(.workspace.inkstone-reading-workspace) .status-bar { display: none; }
+  /* Keep the buttons outside the scroller, so they never cover a line or a selection. */
+  .inkstone-reading-focus > .inkstone-reading-controls {
+    order: -1;
+    flex: none;
+    display: flex;
+    flex-flow: row-reverse wrap;
+    gap: 4px 12px;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+    -webkit-app-region: no-drag;
+  }
+  .inkstone-reading-controls > div:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .inkstone-reading-controls button {
+    padding-inline: 8px;
     font-size: var(--font-ui-small);
     color: var(--text-muted);
     background: var(--background-primary);
     border: 1px solid var(--background-modifier-border);
     box-shadow: none;
-    -webkit-app-region: no-drag;
+  }
+  .inkstone-reading-controls button:is(:hover, [aria-expanded=true]) { background: var(--background-modifier-hover); color: var(--text-normal); }
+  .inkstone-reading-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  .inkstone-reading-controls .inkstone-layout-preview { align-items: center; min-width: 0; }
+  .inkstone-layout-preview small { flex-basis: 100%; color: var(--text-muted); text-align: end; }
+  .inkstone-reading-focus:has(.inkstone-layout-preview) > .view-content {
+    --file-line-width: var(--inkstone-preview-width);
+    --line-height-normal: var(--inkstone-preview-height);
   }
 }
 @media (pointer: coarse) {
-  .inkstone-reading-focus > .inkstone-reading-exit { min-height: 44px; min-width: 44px; }
+  .inkstone-reading-controls :is(button, select) { min-height: 44px; min-width: 44px; }
 }
 @media print {
-  button.inkstone-reading-exit { display: none; }
-}
-@media screen {
-  body:has(.workspace.inkstone-reading-workspace) .status-bar { display: none; }
+  .inkstone-reading-controls { display: none; }
 }
