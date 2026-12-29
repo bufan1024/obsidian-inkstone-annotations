@@ -4,7 +4,7 @@
 
 在 Obsidian 里读到值得记住的一句，选中它，划线或写下想法。读完一章，可以把自己的批注整理成 Markdown 摘录。想找回散在几篇笔记里的同一个话题，也可以一起搜索。
 
-**[安装插件](https://community.obsidian.md/plugins/inkstone-annotations)** · **[安装与更新](#安装与更新)** · **[全部 25 个命令](#完整命令与撤销)** · **[☆ 在 GitHub 上支持墨读](https://github.com/bufan1024/obsidian-inkstone)**
+**[安装插件](https://community.obsidian.md/plugins/inkstone-annotations)** · **[安装与更新](#安装与更新)** · **[手机预览](#手机预览)** · **[全部 25 个命令](#完整命令与撤销)** · **[☆ 在 GitHub 上支持墨读](https://github.com/bufan1024/obsidian-inkstone)**
 
 本指南适用于 **Inkstone Annotations 1.3.0**，需要 Obsidian **1.10.6 或更高版本**。标注和想法保存在原笔记中，阅读、检索和导出都在本地完成，无需账户。配套的 [Inkstone 1.6.0 浅色主题](https://community.obsidian.md/themes/inkstone) 可单独安装，提供中文长文和漫画排版。
 
@@ -22,7 +22,15 @@
 
 ![在标注侧栏筛选并将匹配的摘录导出为 Markdown](assets/review-export.gif)
 
-想先练习，可以把[划线与备注示例](examples/划线与备注示例.md)复制到自己的笔记库。本文的动图和截图使用本版插件组件与样式，在隔离的无头浏览器中用模拟的 Obsidian 界面和示例笔记生成。
+想先练习，可以把[划线与备注示例](examples/划线与备注示例.md)复制到自己的笔记库。
+
+## 手机预览
+
+以下用本版插件和示例笔记模拟手机界面。点按图片可查看大图。
+
+| 标注 | 工具栏 | 筛选 | 回顾 |
+| :---: | :---: | :---: | :---: |
+| [![正文中的彩色高亮、下划线和脚注编号](assets/mobile-highlights.png)](assets/mobile-highlights.png) | [![选中文字后展开划线样式，选择颜色或下划线](assets/mobile-toolbar.png)](assets/mobile-toolbar.png) | [![侧栏筛选出两条带想法的标注](assets/mobile-sidebar.png)](assets/mobile-sidebar.png) | [![回顾两篇游记中的标注和想法，按专题导出](assets/mobile-review.png)](assets/mobile-review.png) |
 
 ## 安装与更新
 
@@ -214,7 +222,7 @@ python3 scripts/install.py --vault "/你的笔记库路径" --update --plugin-on
 
 请将标题、列表和引用的前缀留在选区外。插件保护属性区、代码、公式、HTML 标签及属性、注释、不支持的 HTML 内容、链接目标和引用标识。跨行和跨完整 Markdown 或 HTML 结构的选区也会被拒绝。切换笔记、关闭插件或修改正文后，旧选区不能再保存，请从当前文字重新打开。
 
-[验证记录](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md)列出各版本的实际测试范围。手机原生应用和实体墨水屏的效果仍待实机验证。
+本文的动图和截图使用本版插件组件与样式，在隔离的无头浏览器中用模拟的 Obsidian 界面和示例笔记生成。[验证记录](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md)列出各版本的实际测试范围。手机原生应用和实体墨水屏的效果仍待实机验证。
 
 ## 开发与许可
 

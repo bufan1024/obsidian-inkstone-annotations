@@ -4,7 +4,7 @@
 
 Highlight a passage in Obsidian, add a thought beside it, then turn your annotations into a Markdown note. When a topic comes up in several books, search the notes together and export just the passages you want.
 
-**[Install the plugin](https://community.obsidian.md/plugins/inkstone-annotations)** · **[Install and update](#install-and-update)** · **[All 25 commands](#commands-and-undo)** · **[☆ Star Inkstone on GitHub](https://github.com/bufan1024/obsidian-inkstone)**
+**[Install the plugin](https://community.obsidian.md/plugins/inkstone-annotations)** · **[Install and update](#install-and-update)** · **[Mobile previews](#mobile-previews)** · **[All 25 commands](#commands-and-undo)** · **[☆ Star Inkstone on GitHub](https://github.com/bufan1024/obsidian-inkstone)**
 
 This guide covers **Inkstone Annotations 1.3.0** for Obsidian **1.10.6 or later**. Annotations and thoughts live in the original Markdown note. Reading, search and export work locally without an account. The optional [Inkstone 1.6.0 light theme](https://community.obsidian.md/themes/inkstone) adds layouts for long-form reading and comics.
 
@@ -24,7 +24,15 @@ Choose **More → Open annotation sidebar**. Search for a word, select a style o
 
 ![Filter the sidebar and export matching excerpts to Markdown](assets/review-export.gif)
 
-Try these steps with a copy of the [example note](examples/划线与备注示例.md). The demos and screenshot use this version’s components and styles, sample notes and a simulated Obsidian host in an isolated headless browser. They show the default Chinese interface.
+Try these steps with a copy of the [example note](examples/划线与备注示例.md).
+
+## Mobile previews
+
+These simulated phone views show the default Chinese interface with sample notes. Tap an image to enlarge it.
+
+| Mark | Style | Filter | Review |
+| :---: | :---: | :---: | :---: |
+| [![Colored highlights, underlines and footnote numbers in a passage](assets/mobile-highlights.png)](assets/mobile-highlights.png) | [![A text selection with the highlight colors and underline option visible](assets/mobile-toolbar.png)](assets/mobile-toolbar.png) | [![Two annotations in the sidebar filtered to show only those with thoughts](assets/mobile-sidebar.png)](assets/mobile-sidebar.png) | [![Annotations and thoughts from two travel notes ready to export together](assets/mobile-review.png)](assets/mobile-review.png) |
 
 ## Install and update
 
@@ -220,7 +228,7 @@ The color classes are `inkstone-yellow`, `inkstone-green`, `inkstone-blue` and `
 
 Leave heading, list and quote prefixes outside your selection. Inkstone protects properties, code, math, HTML tags and attributes, comments, unsupported HTML content, link targets and reference identifiers. Selections spanning source lines or complete Markdown or HTML structures are rejected. After switching notes, disabling the plugin or editing the source, reselect the passage before saving.
 
-See the [validation record](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md) for coverage by version. Native mobile apps and physical e-ink devices still need testing.
+The demos and screenshots use this version’s components and styles, sample notes and a simulated Obsidian host in an isolated headless browser. See the [validation record](https://github.com/bufan1024/obsidian-inkstone/blob/main/VALIDATION.md) for coverage by version. Native mobile apps and physical e-ink devices still need testing.
 
 ## Development and license
 
