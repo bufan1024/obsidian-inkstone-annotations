@@ -44,7 +44,8 @@ function createEditorExtension(plugin) {
       const edit = event => {
         event.preventDefault();
         event.stopPropagation();
-        Promise.resolve().then(() => plugin.showAnnotationMenu(record.from, this.context, element, event.type === 'keydown'))
+        // Mouse activation also needs menu focus so the editor won't consume Escape.
+        Promise.resolve().then(() => plugin.showAnnotationMenu(record.from, this.context, element, true))
           .catch(error => new Notice(t(error.message || '未能打开标注，请重新选择。')));
       };
       element.addEventListener('mousedown', event => event.preventDefault());

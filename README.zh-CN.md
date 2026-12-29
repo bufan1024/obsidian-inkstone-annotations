@@ -6,9 +6,9 @@
 
 **[安装插件](https://community.obsidian.md/plugins/inkstone-annotations)** · **[安装与更新](#安装与更新)** · **[手机预览](#手机预览)** · **[全部 25 个命令](#完整命令与撤销)** · **[☆ 在 GitHub 上支持墨读](https://github.com/bufan1024/obsidian-inkstone)**
 
-本指南适用于 **Inkstone Annotations 1.4.1**，需要 Obsidian **1.10.6 或更高版本**。标注和想法保存在原笔记中，阅读、检索和导出都在本地完成，无需账户。配套的 [Inkstone 1.7.0 浅色主题](https://community.obsidian.md/themes/inkstone) 可单独安装，提供中文长文和漫画排版。
+本指南适用于 **Inkstone Annotations 1.4.2**，需要 Obsidian **1.10.6 或更高版本**。标注和想法保存在原笔记中，阅读、检索和导出都在本地完成，无需账户。配套的 [Inkstone 1.7.0 浅色主题](https://community.obsidian.md/themes/inkstone) 可单独安装，提供中文长文和漫画排版。
 
-**1.4.1 更新**　切换语言后，命令、侧栏和阅读工具会立即更新。英文模式下，新建的单篇摘录和汇总文件使用英文名称。已有文件和自定义标签保持原样。
+**1.4.2 修复**　在实时预览中点击高亮或下划线后，按 `Esc` 即可关闭菜单，焦点回到原标注。正文和标注保持不变。
 
 **阅读与标注**　[跨段划线](#跨段划线) · [看上下文、挑摘录、保存专题](#回顾和复用摘录) · [专注翻屏与章节导航](#阅读与书目) · [试读排版](#快捷条阅读设置与翻页)
 
@@ -60,7 +60,7 @@
 
 关闭 Obsidian，把同一版本的 `main.js`、`styles.css` 和 `manifest.json` 放到笔记库的 `.obsidian/plugins/inkstone-annotations/`。使用自定义配置目录时，把 `.obsidian` 换成实际目录名。手动更新前先备份，只替换这三个文件，保留 `data.json`。重启 Obsidian 后启用插件。若找不到插件，检查是否多嵌套了一层目录。
 
-[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) 包含主题 **1.7.0** 和插件 **1.4.0**。安装合集后，请单独更新插件到 **1.4.1**。使用[上游主题仓库](https://github.com/bufan1024/obsidian-inkstone)或合集中的安装脚本时（本独立插件仓库不含安装器），在根目录先预览计划，再执行更新。
+[Inkstone-Reading-Kit-1.7.0.zip](https://github.com/bufan1024/obsidian-inkstone/releases/download/1.7.0/Inkstone-Reading-Kit-1.7.0.zip) 包含主题 **1.7.0** 和插件 **1.4.0**。安装合集后，请单独更新插件到 **1.4.2**。使用[上游主题仓库](https://github.com/bufan1024/obsidian-inkstone)或合集中的安装脚本时（本独立插件仓库不含安装器），在根目录先预览计划，再执行更新。
 
 ```sh
 python3 scripts/install.py --vault "/你的笔记库路径" --update --plugin-only --dry-run
