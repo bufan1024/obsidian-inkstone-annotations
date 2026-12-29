@@ -16,25 +16,25 @@ This guide covers **Inkstone Annotations 1.4.0** for Obsidian **1.10.6 or later*
 
 ### Select text and write a thought
 
-Select a sentence and choose **Thought** (写想法) on the toolbar. Pick a style, type your thought and select **Save thought** (保存想法). Click the footnote number in the passage to read your thought again.
+Select a sentence and choose **Thought** on the toolbar. Pick a style, type your thought and select **Save thought**. Click the footnote number in the passage to read your thought again.
 
-![Select a passage, write a thought, choose a style and save](assets/annotate.gif)
+![Select a passage, write a thought, choose a style and save](assets/en/annotate.gif)
 
 ### Export just the passages you need
 
-Choose **More → Open annotation sidebar**. The demo switches from **Without thoughts** to **With thoughts only**, then searches for 桨声 (the sound of oars). Check the count on **Export matches**. For every mark in the note, open **⋯** at the top of the sidebar and choose **Export all**.
+Choose **More → Open annotation sidebar**. The demo switches from **Without thoughts** to **With thoughts only**, then searches for **oars**. Check the count on **Export matches**. For every mark in the note, open **⋯** at the top of the sidebar and choose **Export all**.
 
-![Filter the sidebar and export matching excerpts to Markdown](assets/review-export.gif)
+![Filter the sidebar and export matching excerpts to Markdown](assets/en/review-export.gif)
 
-To try this in the [example note](examples/划线与备注示例.md), search for **具体例子** (concrete example). The phrase 桨声 is from the travel journal in the demo.
+To try this in the [example note](examples/annotating-a-note.md), check **With thoughts only** and search for **oars**.
 
 ## Mobile previews
 
-These simulated phone views show the default Chinese interface with sample notes. Tap an image to enlarge it.
+These simulated phone views show the English interface and sample notes. Tap an image to enlarge it.
 
 | Mark | Style | Filter | Review |
 | :---: | :---: | :---: | :---: |
-| [![Colored highlights, underlines and footnote numbers in a passage](assets/mobile-highlights.png)](assets/mobile-highlights.png) | [![A text selection with the highlight colors and underline option visible](assets/mobile-toolbar.png)](assets/mobile-toolbar.png) | [![Two annotations in the sidebar filtered to show only those with thoughts](assets/mobile-sidebar.png)](assets/mobile-sidebar.png) | [![Two excerpts selected across travel journals for copying or export](assets/mobile-review.png)](assets/mobile-review.png) |
+| [![Colored highlights, underlines and footnote numbers in a passage](assets/en/mobile-highlights.png)](assets/en/mobile-highlights.png) | [![A text selection with the highlight colors and underline option visible](assets/en/mobile-toolbar.png)](assets/en/mobile-toolbar.png) | [![Two annotations in the sidebar filtered to show only those with thoughts](assets/en/mobile-sidebar.png)](assets/en/mobile-sidebar.png) | [![Two excerpts selected across travel journals for copying or export](assets/en/mobile-review.png)](assets/en/mobile-review.png) |
 
 ## Install and update
 
@@ -83,7 +83,7 @@ A thought is a native footnote at the end of the note. Use the footnote’s retu
 
 Select from the middle of one paragraph into the next and choose **Mark**. Each paragraph gets a separate mark. You can change their colors independently or undo the whole operation in one step.
 
-![One selection leaves two yellow highlights on either side of a paragraph break](preview-paragraphs.png)
+![One selection leaves two yellow highlights on either side of a paragraph break](assets/en/preview-paragraphs.png)
 
 - Use consecutive plain paragraphs separated by blank lines. Each paragraph must occupy a single line in the source. Text can wrap freely on screen.
 - Select one paragraph to write a thought. If the selection crosses a heading, link or existing mark, Inkstone leaves the entire passage untouched. In reading view, choose **Copy quote with source** to keep a linked quotation.
@@ -131,9 +131,9 @@ Run **Inkstone: Collect note or folder excerpts** and pick one note or folder. Y
 
 ## Review and reuse excerpts
 
-Run **Inkstone: Review across notes** and choose a note or folder. You can also select several items in the file explorer and choose **Review Inkstone annotations**. To compare descriptions of bridges in several travel journals, search for **桥** (bridge) and check **With thoughts only**.
+Run **Inkstone: Review across notes** and choose a note or folder. You can also select several items in the file explorer and choose **Review Inkstone annotations**. To compare descriptions of bridges in several travel journals, search for **bridge** and check **With thoughts only**.
 
-![Three journals match the search for bridges. The first result shows its surrounding text.](preview-review.png)
+![Three journals match the search for bridges. The first result shows its surrounding text.](assets/en/preview-review.png)
 
 | Goal | How to do it |
 | --- | --- |
@@ -160,7 +160,7 @@ A saved collection stores only its name, source paths and filters in plugin sett
 
 ## Reading and chapters
 
-![Focused reading with the paging controls and chapter picker button visible](preview-reading-focus.png)
+![Focused reading with the paging controls and chapter picker button visible](assets/en/preview-reading-focus.png)
 
 - **Navigate chapters** after following an ordered index link in reading view. The note menu or **More** in focused reading lets you move to adjacent chapters or go back to the index, even without progress tracking.
 - **Continue reading from an index** when progress tracking is on. The shortcut above an ordered book or comic chapter list shows the most recently read chapter and the percentage within that note.
@@ -175,7 +175,7 @@ The plugin stores up to 60 reading positions in the vault’s plugin `data.json`
 
 With the Inkstone light theme active, choose **Reading → More** in focused reading to try a preset. Adjust line width and height in the current pane. **Apply to vault** saves the changes. **Cancel** or `Esc` discards the preview. Scrolling during a preview leaves saved progress untouched. E-ink turns on grayscale only when you apply it.
 
-![Previewing Long-form reading at 36em with 1.9 line height before applying it to the vault](preview-layout.png)
+![Previewing Long-form reading at 36em with 1.9 line height before applying it to the vault](assets/en/preview-layout.png)
 
 The toolbar offers **Copy**, **Mark**, **Thought** and **More**. The mark icon previews the color or grayscale line style. For complex selections in reading view, **Copy quote with source** copies the text with a link to the note. Scroll or press `Esc` to dismiss the toolbar. If you turn off **Quick annotation toolbar**, the context menu and command palette remain available.
 
