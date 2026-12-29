@@ -8,6 +8,7 @@ class MarkdownView {}
 function pluginFixture(text = '<u class="inkstone-underline">宿主原文</u>') {
   const notices = [], openedModals = [], builtMenus = [];
   const sandbox = { module: { exports: {} }, annotationCore: core, annotationExcerpts: require('../src/excerpts.cjs'), annotationViews: { VIEW_TYPE: 'inkstone-annotations-list' },
+    annotationI18n: require('../src/i18n.cjs'),
     annotationMenu: { createAnnotationMenu(options) {
       builtMenus.push(options);
       return { ownerDocument: options.doc, isConnected: true, addEventListener() {}, querySelector() { return null; }, remove() { this.isConnected = false; } };
@@ -204,6 +205,32 @@ test('export keeps literal HTML and Markdown as quoted text in a unique new note
   assert.equal(fixture.view.getViewData(),original);
 });
 
+
+test('English exports and Markdown copies localize file names and heading links without translating user text', async () => {
+  const {plugin,view} = pluginFixture('# Travel\n\n<u class="inkstone-underline">Morning</u>[^inkstone-1]\n\n[^inkstone-1]: 取消');
+  plugin.settings.language = 'en';
+  view.file = {path:'Notes/Journal.md', basename:'Journal', extension:'md', parent:{path:'Notes'}};
+  const created = [], copied = [];
+  plugin.app.vault = {
+    getAbstractFileByPath: name => name === 'Notes/Journal - Inkstone excerpts.md' ? {path:name} : null,
+    create: async (path,text) => { created.push({path,text}); return {path}; },
+  };
+  plugin.app.metadataCache = {getFileCache:()=>({headings:[{heading:'Travel',level:1,position:{start:{offset:0}}}]})};
+  plugin.app.fileManager = {generateMarkdownLink: (file,path,sub,label) => `[[${file.basename}${sub}|${label}]]`};
+  plugin.app.workspace.getLeaf = () => ({openFile:async()=>{}});
+  view.containerEl.ownerDocument.defaultView = {navigator:{clipboard:{writeText:text=>copied.push(text)}}};
+  const context = plugin.getAnnotationContext();
+  await plugin.copyExcerpts(context, context.records);
+  await plugin.exportAnnotations();
+  await plugin.exportSelectedAnnotations([view.file]);
+  assert.deepEqual(created.map(item=>item.path), ['Notes/Journal - Inkstone excerpts-2.md', 'Collected Inkstone excerpts.md']);
+  assert.equal(copied.length, 1);
+  for (const text of [...copied, ...created.map(item=>item.text)]) {
+    assert.ok(text.includes('Location: Travel ([[Journal#Travel|Source]])'));
+    assert.ok(text.includes('Thought:\n\n取消'));
+    assert.doesNotMatch(text.replace('取消',''), /[\p{Script=Han}（）]/u);
+  }
+});
 
 test('editing only the note of an uncolored legacy highlight preserves its appearance', async () => {
   const fixture = pluginFixture('<mark class="inkstone-highlight">旧高亮</mark>');
@@ -555,6 +582,7 @@ test('manual excerpt collection deduplicates markdown files in selected folders'
   fixture.plugin.app.workspace.getLeaf = () => ({openFile:async()=>{}});
   await fixture.plugin.exportSelectedAnnotations([folder,b,a]);
   assert.equal(created.length,1);
+  assert.equal(created[0].path,'墨读摘录汇总.md');
   assert.equal((created[0].text.match(/> a内容/g)||[]).length,1);
   assert(created[0].text.includes('[[b.md]]'));
   assert.match(created[0].text,/快照生成时间/);

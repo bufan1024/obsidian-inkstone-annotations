@@ -139,10 +139,12 @@ class AnnotationSettings extends PluginSettingTab {
       .addToggle(toggle => toggle.setValue(plugin.settings.toolbar).onChange(async value => {
         plugin.settings.toolbar = value; plugin.hideToolbars(); await plugin.saveData(plugin.settings);
       }));
-    new Setting(this.containerEl).setName('界面语言 / Interface language').setDesc(t('更改后重新启用插件，以更新命令名称。'))
+    new Setting(this.containerEl).setName(t('界面语言 / Interface language')).setDesc(t('界面和命令名称会立即更新，已有快捷键保持不变。'))
       .addDropdown(dropdown => dropdown.addOptions({zh: t('简体中文'), en: 'English'}).setValue(plugin.settings.language || 'zh').onChange(async value => {
-        plugin.settings.language = value; await plugin.saveData(plugin.settings); plugin.hideToolbars(); this.display();
-        plugin.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE).forEach(leaf => leaf.view.render?.());
+        plugin.settings.language = value;
+        plugin.refreshLanguage();
+        this.display();
+        await plugin.saveData(plugin.settings);
       }));
     new Setting(this.containerEl).setName(t('颜色含义')).setDesc(t('只修改显示名称，不改变颜色、正文或标注格式。'));
     for (const [color, label] of PALETTE) new Setting(this.containerEl).setName(t(label)).addText(input => input
@@ -264,7 +266,8 @@ module.exports = class InkstoneAnnotations extends Plugin {
     this.readingTargets = new WeakMap(); this.readingRefreshes = new WeakMap(); this.recordCache = new Map();
     this.toolbars = new Map(); this.toolbarStates = new WeakMap(); this.toolbarTimers = new Map(); this.readingOriginals = new Map();
     this.lastAction = null; this.lastMarkdownView = null; this.sessionDrafts = new Map();
-    annotationFocus.registerFocus(this, PRESETS);
+    this.commandLabels = [];
+    this.refreshFocusLanguage = annotationFocus.registerFocus(this, PRESETS);
     this.reading = annotationReading.registerReading(this);
     annotationChapters.registerChapters(this);
     annotationViews.registerExcerptActions(this);
@@ -289,21 +292,21 @@ module.exports = class InkstoneAnnotations extends Plugin {
       this.hideToolbars(); this.scheduleToolbar(this.currentDocument());
     }));
     this.addSettingTab(new AnnotationSettings(this.app, this));
-    this.addRibbonIcon('highlighter', t('墨读：标注与想法'), () => this.openAnnotation());
-    this.addCommand({ id: 'annotate', name: t('墨读：标注与想法'), callback: () => this.openAnnotation() });
-    this.addCommand({ id: 'underline', name: t('墨读：添加下划线'), callback: () => this.quickUnderline() });
-    this.addCommand({ id: 'add-note', name: t('墨读：写想法'), callback: () => this.writeThought() });
-    for (const [color, label] of PALETTE) this.addCommand({ id: `highlight-${color}`, name: t('墨读：{label}高亮', {label: t(label)}), callback: () => this.quickHighlight(color) });
-    this.addCommand({ id: 'toggle-monochrome', name: t('墨读：切换彩色／灰阶标注'), callback: () => this.setMonochrome(!this.settings.monochrome) });
-    this.addCommand({ id: 'show-annotations', name: t('墨读：打开标注侧栏'), callback: () => this.showAnnotations() });
-    this.addCommand({ id: 'export-annotations', name: t('墨读：导出当前笔记摘录'), callback: () => this.exportAnnotations() });
-    this.addCommand({ id: 'next-annotation', name: this.t('墨读：下一条标注'), callback: () => this.navigateAnnotation(1) });
-    this.addCommand({ id: 'previous-annotation', name: this.t('墨读：上一条标注'), callback: () => this.navigateAnnotation(-1) });
-    this.addCommand({ id: 'restore-thought-draft', name: this.t('墨读：恢复会话想法草稿'), callback: () => this.restoreThoughtDraft() });
-    this.addCommand({ id: 'collect-excerpts', name: this.t('墨读：汇总笔记或文件夹摘录'), callback: () => this.chooseExcerptSource() });
-    this.addCommand({ id: 'next-page', name: t('墨读：下一屏'), callback: () => this.turnPage(1) });
-    this.addCommand({ id: 'previous-page', name: t('墨读：上一屏'), callback: () => this.turnPage(-1) });
-    this.addCommand({ id: 'undo-annotation', name: t('墨读：撤销上次标注'), checkCallback: checking => {
+    this.annotationRibbon = this.addRibbonIcon('highlighter', t('墨读：标注与想法'), () => this.openAnnotation());
+    this.addLocalizedCommand({ id: 'annotate', name: '墨读：标注与想法', callback: () => this.openAnnotation() });
+    this.addLocalizedCommand({ id: 'underline', name: '墨读：添加下划线', callback: () => this.quickUnderline() });
+    this.addLocalizedCommand({ id: 'add-note', name: '墨读：写想法', callback: () => this.writeThought() });
+    for (const [color, label] of PALETTE) this.addLocalizedCommand({ id: `highlight-${color}`, name: `墨读：${label}高亮`, callback: () => this.quickHighlight(color) });
+    this.addLocalizedCommand({ id: 'toggle-monochrome', name: '墨读：切换彩色／灰阶标注', callback: () => this.setMonochrome(!this.settings.monochrome) });
+    this.addLocalizedCommand({ id: 'show-annotations', name: '墨读：打开标注侧栏', callback: () => this.showAnnotations() });
+    this.addLocalizedCommand({ id: 'export-annotations', name: '墨读：导出当前笔记摘录', callback: () => this.exportAnnotations() });
+    this.addLocalizedCommand({ id: 'next-annotation', name: '墨读：下一条标注', callback: () => this.navigateAnnotation(1) });
+    this.addLocalizedCommand({ id: 'previous-annotation', name: '墨读：上一条标注', callback: () => this.navigateAnnotation(-1) });
+    this.addLocalizedCommand({ id: 'restore-thought-draft', name: '墨读：恢复会话想法草稿', callback: () => this.restoreThoughtDraft() });
+    this.addLocalizedCommand({ id: 'collect-excerpts', name: '墨读：汇总笔记或文件夹摘录', callback: () => this.chooseExcerptSource() });
+    this.addLocalizedCommand({ id: 'next-page', name: '墨读：下一屏', callback: () => this.turnPage(1) });
+    this.addLocalizedCommand({ id: 'previous-page', name: '墨读：上一屏', callback: () => this.turnPage(-1) });
+    this.addLocalizedCommand({ id: 'undo-annotation', name: '墨读：撤销上次标注', checkCallback: checking => {
       const available = !!this.lastAction;
       if (!checking && available) void this.undoAnnotation();
       return available;
@@ -321,9 +324,43 @@ module.exports = class InkstoneAnnotations extends Plugin {
     }));
     const status = this.addStatusBarItem();
     status.addClass('inkstone-reading-navigation');
-    for (const [direction, label, text] of [[-1, '上一屏', '↑'], [1, '下一屏', '↓']]) {
-      const button = status.createEl('button', { text, attr: { 'aria-label': t(`墨读：${label}`), title: t(`墨读：${label}`), type: 'button' } });
+    this.pageButtons = [];
+    for (const [direction, label, text] of [[-1, '墨读：上一屏', '↑'], [1, '墨读：下一屏', '↓']]) {
+      const button = status.createEl('button', { text, attr: { type: 'button' } });
       button.addEventListener('click', () => this.turnPage(direction));
+      this.pageButtons.push({button, label});
+    }
+    this.refreshNavigation();
+  }
+  addLocalizedCommand({name, ...options}) {
+    const label = this.t(name);
+    const command = this.addCommand({...options, name: label});
+    // Obsidian prefixes command names. Keep its prefix and the registered ID intact.
+    const prefix = command.name.slice(0, -label.length);
+    this.commandLabels.push({command, prefix, name});
+  }
+  refreshNavigation() {
+    this.annotationRibbon.setAttribute('aria-label', this.t('墨读：标注与想法'));
+    for (const {button, label} of this.pageButtons) {
+      button.title = this.t(label);
+      button.setAttribute('aria-label', button.title);
+    }
+  }
+  refreshLanguage() {
+    this.hideToolbars();
+    for (const {command, prefix, name} of this.commandLabels) command.name = prefix + this.t(name);
+    this.refreshNavigation();
+    this.refreshFocusLanguage();
+    this.reading.refreshLinks();
+    for (const doc of this.documents) {
+      for (const mark of doc.querySelectorAll('.inkstone-live-annotation[role="button"], [data-inkstone-from][role="button"]')) {
+        mark.setAttribute('aria-label', this.t('编辑标注：{text}', {text: mark.textContent}));
+      }
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE)) {
+      leaf.view.render?.();
+      // Refresh the host tab title too, without detaching the sidebar.
+      if (!leaf.isDeferred) void leaf.setViewState(leaf.getViewState());
     }
   }
   onunload() {
@@ -531,16 +568,21 @@ module.exports = class InkstoneAnnotations extends Plugin {
     const themeWidth = win.getComputedStyle(pane).getPropertyValue('--inkstone-line-width');
     this.applyReadingPreferences([pane.ownerDocument]);
     const panel = controls.createDiv({cls: 'inkstone-layout-preview'});
+    const captions = [];
     const select = (label, options) => {
-      const input = panel.createEl('select', {cls: 'dropdown', attr: {'aria-label': t(label)}});
-      for (const [value, text] of options) input.createEl('option', {text, attr: {value}});
+      const input = panel.createEl('select', {cls: 'dropdown'});
+      captions.push(() => input.setAttribute('aria-label', t(label)));
+      for (const [value, text] of options) {
+        const option = input.createEl('option', {attr: {value}});
+        captions.push(() => { option.textContent = t(text); });
+      }
       return input;
     };
-    const scene = select('试读排版', Object.entries(PRESETS).map(([id, [name]]) => [id, t(name)]));
-    const width = select('阅读行宽', ['', '32em', '36em', '40em', '48em'].map(x => [x, x || t('跟随主题')]));
+    const scene = select('试读排版', Object.entries(PRESETS).map(([id, [name]]) => [id, name]));
+    const width = select('阅读行宽', ['', '32em', '36em', '40em', '48em'].map(x => [x, x || '跟随主题']));
     const height = select('阅读行高', ['1.5', '1.6', '1.75', '1.85', '1.9', '2'].map(x => [x, x + '×']));
-    const cancel = panel.createEl('button', {text: t('取消')});
-    const apply = panel.createEl('button', {text: t('应用到本库')});
+    const cancel = panel.createEl('button');
+    const apply = panel.createEl('button');
     const hint = panel.createEl('small', {attr: {role: 'status'}});
     const original = pane.querySelector(view.getMode() === 'preview' ? '.markdown-preview-view' : '.markdown-source-view');
     const file = view.file;
@@ -553,10 +595,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       hint.textContent = [message, scene.value === 'paper' && '应用后开启灰阶'].filter(Boolean).map(t).join(' ');
       hint.hidden = !hint.textContent;
     };
-    const choose = () => {
-      [, width.value, height.value] = PRESETS[scene.value];
-      update();
-    };
+    const choose = () => { [, width.value, height.value] = PRESETS[scene.value]; };
     const close = () => {
       pane.style.removeProperty('--inkstone-preview-width');
       pane.style.removeProperty('--inkstone-preview-height');
@@ -565,8 +604,14 @@ module.exports = class InkstoneAnnotations extends Plugin {
       restorePosition();
       return true;
     };
+    close.refreshLanguage = () => {
+      for (const caption of captions) caption();
+      cancel.textContent = t('取消');
+      apply.textContent = t('应用到本库');
+      update();
+    };
     scene.value = key;
-    scene.onchange = choose;
+    scene.onchange = () => { choose(); update(); };
     width.onchange = height.onchange = update;
     cancel.onclick = close;
     apply.onclick = () => {
@@ -575,6 +620,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       this.applyReadingPreset(scene.value, width.value, height.value).catch(() => new Notice(t('未能保存阅读排版。')));
     };
     choose();
+    close.refreshLanguage();
     scene.focus();
     return close;
   }
@@ -1248,7 +1294,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
       this.validateExcerptSelection(context, records);
       const file = context.view.file;
       const folder = file.parent?.path && file.parent.path !== '/' ? file.parent.path + '/' : '';
-      const path = this.uniqueExcerptPath(`${folder}${file.basename}-墨读摘录`);
+      const path = this.uniqueExcerptPath(folder + this.t('{name}-墨读摘录', { name: file.basename }));
       const lines = this.excerptLines(file, context.snapshot, path, new Date().toISOString(), records);
       const bar = this.app.workspace.getLeavesOfType(annotationViews.VIEW_TYPE)[0]?.view;
       const filters = bar?.renderedFilePath === context.filePath ? {
@@ -1262,7 +1308,7 @@ module.exports = class InkstoneAnnotations extends Plugin {
   async exportSelectedAnnotations(selected) {
     try {
       const files = this.selectedMarkdownFiles(selected);
-      const path = this.uniqueExcerptPath('墨读摘录汇总');
+      const path = this.uniqueExcerptPath(this.t('墨读摘录汇总'));
       const generatedAt = new Date().toISOString(), sections = [];
       for (const file of files) {
         const view = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view.file?.path === file.path);

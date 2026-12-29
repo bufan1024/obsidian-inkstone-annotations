@@ -45,12 +45,18 @@ function registerFocus(plugin, presets) {
     const current = action => () => {
       if (focus?.controls === controls && workspace.activeLeaf === view.leaf && view.file === focus.file) return action();
     };
-    function button(parent, label, action, cls) {
-      const el = parent.createEl('button', { cls, text: t(label), attr: { type: 'button' } });
+    const captions = [];
+    function button(parent, label, action, {cls, short} = {}) {
+      const el = parent.createEl('button', { cls, attr: { type: 'button' } });
+      captions.push(() => {
+        const name = t(label);
+        el.textContent = short && plugin.settings?.language === 'en' ? short : name;
+        if (short) el.setAttribute('aria-label', name);
+      });
       el.addEventListener('click', current(action));
       return el;
     }
-    const toggle = button(header, '阅读', () => expand(actions.hidden), 'inkstone-reading-toggle');
+    const toggle = button(header, '阅读', () => expand(actions.hidden), {cls: 'inkstone-reading-toggle'});
     let closePreview;
     function expand(open) {
       closePreview?.();
@@ -58,11 +64,9 @@ function registerFocus(plugin, presets) {
       toggle.setAttribute('aria-expanded', String(open));
     }
     expand(false);
-    button(header, '退出专注', exitFocus, 'inkstone-reading-exit');
+    button(header, '退出专注', exitFocus, {cls: 'inkstone-reading-exit'});
     for (const [direction, label, short] of [[-1, '上一屏', 'Prev'], [1, '下一屏', 'Next']]) {
-      const page = button(actions, label, () => plugin.turnPage(direction));
-      page.setAttribute('aria-label', t(label));
-      if (plugin.settings?.language === 'en') page.textContent = short;
+      button(actions, label, () => plugin.turnPage(direction), {short});
     }
     button(actions, '章节', () => plugin.showReadingChapters());
     const more = button(actions, '更多', () => {
@@ -86,7 +90,12 @@ function registerFocus(plugin, presets) {
       menu.showAtPosition({ x: rect.left, y: rect.bottom }, controls.ownerDocument);
     });
     more.setAttribute('aria-haspopup', 'menu');
-    return { controls, expand, cancelPreview: () => closePreview?.() };
+    function refreshLanguage() {
+      for (const update of captions) update();
+      closePreview?.refreshLanguage?.();
+    }
+    refreshLanguage();
+    return { controls, expand, refreshLanguage, cancelPreview: () => closePreview?.() };
   }
 
   function onInput(event) {
@@ -115,8 +124,8 @@ function registerFocus(plugin, presets) {
     if (!focus.cancelPreview()) exitFocus();
   }
 
-  plugin.addCommand({
-    id: 'toggle-reading-focus', name: t('墨读：切换专注阅读'),
+  plugin.addLocalizedCommand({
+    id: 'toggle-reading-focus', name: '墨读：切换专注阅读',
     callback() {
       try { toggleFocus(); }
       catch (error) { new Notice(t(error.message)); }
@@ -141,6 +150,7 @@ function registerFocus(plugin, presets) {
     if (focus?.controls.ownerDocument === win.document) exitFocus();
   }));
   plugin.register(exitFocus);
+  return () => focus?.refreshLanguage();
 }
 
 module.exports = { registerFocus, messages };

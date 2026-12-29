@@ -78,7 +78,7 @@ function fixture() {
   });
   const plugin = {
     active: true, modals, t: translate,
-    addCommand(command) { commands.push(command); },
+    addLocalizedCommand(command) { commands.push(command); },
     uniqueExcerptPath(base) { return base + (taken.has(base + '.md') ? '-2.md' : '.md'); },
     app: {
       vault: {

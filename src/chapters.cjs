@@ -85,7 +85,7 @@ function registerChapters(plugin) {
   }
 
   plugin.showReadingChapters = chapters;
-  plugin.addCommand({ id: 'reading-chapters', name: t('墨读：章节与标注分布'), callback: chapters });
+  plugin.addLocalizedCommand({ id: 'reading-chapters', name: '墨读：章节与标注分布', callback: chapters });
 }
 
 module.exports = { registerChapters, messages };

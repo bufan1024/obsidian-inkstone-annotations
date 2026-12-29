@@ -475,7 +475,7 @@ function registerReading(plugin) {
       new RecentModal(plugin.app).open();
     })],
     ['return-to-reading', '墨读：返回阅读位置', returnToReading],
-  ]) plugin.addCommand({ id, name: t(name), callback: action });
+  ]) plugin.addLocalizedCommand({ id, name, callback: action });
 
   bind(document);
   plugin.registerEvent(workspace.on('window-open', (_window, win) => bind(win.document)));
@@ -508,7 +508,7 @@ function registerReading(plugin) {
   });
 
   return {
-    rememberReturn, recordPage, resumeCurrent, returnToReading, addChapterLinks,
+    rememberReturn, recordPage, resumeCurrent, returnToReading, addChapterLinks, refreshLinks,
     canReturn: view => returns.get(view)?.path === view.file.path,
     canResume: view => settings.rememberProgress && !!find(view.file.path),
     jumpToChapter(view, line, ratio) {
